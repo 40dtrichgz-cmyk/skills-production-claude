@@ -1,0 +1,6 @@
+{
+  "name": "develop sitez - ai dea for u",
+  "description": "สร้างสรรค์เหนือจินตนาการ แพลตฟอร์มและตลาดรวมทักษะ AI ด้านงานสร้างสรรค์ วิดีโอ แอนิเมชัน 3D และเวิร์กโฟลว์การผลิตครบวงจร พร้อมทดลองฟรีเฉพาะ Skills Map",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
