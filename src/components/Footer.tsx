@@ -4,7 +4,7 @@ export function Footer() {
   const { navigate } = useApp();
 
   return (
-    <footer className="border-t border-white/[0.08] bg-[#0C0C0C] text-[#9299A3]">
+    <footer className="border-t border-white/[0.08] bg-[#0C0C0C]/78 text-[#9299A3]">
       <div className="mx-auto max-w-[1360px] px-6 py-14 lg:px-10">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
           <div className="md:col-span-2 space-y-3">

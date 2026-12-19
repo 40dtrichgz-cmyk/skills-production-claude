@@ -126,7 +126,7 @@ export const SEED_PRODUCTS: SeedProductInput[] = [
     categoryLabel: 'แผนที่ทักษะ',
     shortDescription:
       'แผนที่สำรวจโครงสร้างความเชื่อมโยงระหว่างทักษะ AI และสายการผลิตทั้งหมด — เป็นเพียงสกิลเดียวที่เปิดให้ทดลองใช้ฟรี',
-    coverImage: '/src/assets/images/skill_finn_maps_1797664079181.jpg',
+    coverImage: '/src/assets/images/skill_skills_map_1797666433583.jpg',
     capabilities: [
       'แผนที่โหนดโต้ตอบได้ ซูม แพน และกรองตามหมวดหมู่',
       'แสดงเส้นทางส่งต่อเวิร์กโฟลว์ระหว่างทักษะอย่างชัดเจน',
@@ -560,7 +560,7 @@ export const SEED_PRODUCTS: SeedProductInput[] = [
     categoryLabel: 'การตัดต่อวิดีโอและแอนิเมชัน',
     shortDescription:
       'ชุดทักษะรวมการเล่าเรื่อง แอนิเมชัน และการตัดต่อวิดีโออัตโนมัติ เชื่อมต่อบท สตอรีบอร์ด เสียงพากย์ ซับไตเติล และ FFmpeg สู่ไฟล์ MP4',
-    coverImage: '/src/assets/images/skill_zelva_style_1797664079209.jpg',
+    coverImage: '/src/assets/images/skill_animation_storytelling_1797666432519.jpg',
     capabilities: [
       'บูรณาการสกิลเล่าเรื่อง สตอรีบอร์ด และตัดต่ออัตโนมัติ',
       'ซิงค์เสียงพากย์ ดนตรีประกอบ และซับไตเติล',
@@ -624,7 +624,7 @@ export const SEED_PRODUCTS: SeedProductInput[] = [
     categoryLabel: 'การตัดต่อวิดีโอและแอนิเมชัน',
     shortDescription:
       'สายการผลิตวิดีโอเล่าเรื่องสไตล์ Roblox 3D ตัวละครการ์ตูน 3 มิติ ฉากเมือง ตัดต่อคลิปสั้น TikTok/Reels พร้อมเสียงและซับไตเติล',
-    coverImage: '/src/assets/images/skill_astra_animation_1797664078870.jpg',
+    coverImage: '/src/assets/images/skill_roblox_3d_1797666432483.jpg',
     capabilities: [
       'เล่าเรื่องสไตล์ Roblox และการ์ตูน 3 มิติ',
       'คุมความสม่ำเสมอของตัวละครและฉาก',
@@ -685,7 +685,7 @@ export const SEED_PRODUCTS: SeedProductInput[] = [
     categoryLabel: 'การตัดต่อวิดีโอและแอนิเมชัน',
     shortDescription:
       'แอนิเมชัน 2 มิติแบบ Procedural, ตัวละคร 2D ในฉาก 3D, งาน Stickman และหนังสั้นแนว Storybook พร้อมดนตรีและเสียงพากย์',
-    coverImage: '/src/assets/images/skill_cinematic_space_1797664078726.jpg',
+    coverImage: '/src/assets/images/skill_2d_animation_1797666431653.jpg',
     capabilities: [
       'แอนิเมชัน 2D แบบ Procedural และ SVG',
       'จุดอนุมัติบท สไตล์ภาพ และสตอรีบอร์ดเป็นขั้นตอน',
@@ -746,7 +746,7 @@ export const SEED_PRODUCTS: SeedProductInput[] = [
     categoryLabel: 'การตัดต่อวิดีโอและแอนิเมชัน',
     shortDescription:
       'ชุดสกิลแอนิเมชันเฉพาะทางครบสไตล์สำหรับ Claude Code — ทั้งการ์ตูน 3D, Low-poly, Voxel, อวกาศ, แผนที่เส้นทาง, Exploded View และกราฟข้อมูล',
-    coverImage: '/src/assets/images/skill_mechanical_watch_1797664078570.jpg',
+    coverImage: '/src/assets/images/skill_claude_animation_1797666434249.jpg',
     capabilities: [
       'การ์ตูนอธิบาย 3D, Low-poly และ Minecraft Voxel',
       'แอนิเมชันกราฟข้อมูล อินโฟกราฟิก และตัวอักษรเคลื่อนไหว',
@@ -856,6 +856,51 @@ export const SEED_SHOWCASE = [
     note: 'ภาพสาธิตของสตูดิโอ — ไม่ใช่งานลูกค้าจริง',
     sortOrder: 6,
   },
+  {
+    title: 'โครงสร้างแผนที่ทักษะ Skills Map แบบโต้ตอบ',
+    category: 'แผนที่ทักษะ',
+    skillSlug: 'skills-map',
+    imageUrl: '/src/assets/images/skill_skills_map_1797666433583.jpg',
+    caption: 'ศูนย์กลางวางแผนการเชื่อมโยงเวิร์กโฟลว์ทั้งหมด (เปิดทดลองฟรีเพียงสกิลเดียว)',
+    note: 'ภาพสาธิตของสตูดิโอ — ไม่ใช่งานลูกค้าจริง',
+    sortOrder: 7,
+  },
+  {
+    title: 'ฉากสตูดิโอ Animation & Storytelling Pipeline',
+    category: 'การตัดต่อวิดีโอและแอนิเมชัน',
+    skillSlug: 'animation-storytelling',
+    imageUrl: '/src/assets/images/skill_animation_storytelling_1797666432519.jpg',
+    caption: 'รวมสายงานบท สตอรีบอร์ด เสียงพากย์ ซับไตเติล และ FFmpeg สู่ไฟล์ MP4',
+    note: 'ภาพสาธิตของสตูดิโอ — ไม่ใช่งานลูกค้าจริง',
+    sortOrder: 8,
+  },
+  {
+    title: 'โรงงานผลิตวิดีโอตัวละคร Roblox 3D',
+    category: 'การตัดต่อวิดีโอและแอนิเมชัน',
+    skillSlug: 'roblox-3d',
+    imageUrl: '/src/assets/images/skill_roblox_3d_1797666432483.jpg',
+    caption: 'เรนเดอร์ตัวละครและฉากการ์ตูน 3 มิติสไตล์ Roblox สำหรับคลิปสั้นแนวตั้ง 9:16',
+    note: 'ภาพสาธิตของสตูดิโอ — ไม่ใช่งานลูกค้าจริง',
+    sortOrder: 9,
+  },
+  {
+    title: 'เลเยอร์แอนิเมชัน 2D Procedural & Hybrid',
+    category: 'การตัดต่อวิดีโอและแอนิเมชัน',
+    skillSlug: '2d-animation',
+    imageUrl: '/src/assets/images/skill_2d_animation_1797666431653.jpg',
+    caption: 'ผสานงาน 2D คัตเอาต์, Stickman และหนังสั้น SVG เข้ากับเสียงและมุมกล้อง 3D',
+    note: 'ภาพสาธิตของสตูดิโอ — ไม่ใช่งานลูกค้าจริง',
+    sortOrder: 10,
+  },
+  {
+    title: 'ชุดสกิล Claude Animation Skills เฉพาะทาง',
+    category: 'การตัดต่อวิดีโอและแอนิเมชัน',
+    skillSlug: 'claude-animation-skills',
+    imageUrl: '/src/assets/images/skill_claude_animation_1797666434249.jpg',
+    caption: 'งานแอนิเมชัน 3D Low-poly, Voxel, กราฟข้อมูล และภาพแยกชิ้นส่วน',
+    note: 'ภาพสาธิตของสตูดิโอ — ไม่ใช่งานลูกค้าจริง',
+    sortOrder: 11,
+  },
 ];
 
 export const SEED_FAQS = [
@@ -890,9 +935,9 @@ export const SEED_FAQS = [
     sortOrder: 5,
   },
   {
-    question: 'สามารถยกเลิกสมาชิกได้ตลอดเวลาหรือไม่?',
+    question: 'ขั้นตอนการชำระเงินและอนุมัติสิทธิ์สมาชิกเป็นอย่างไร?',
     answer:
-      'ได้ เมื่อเชื่อมต่อคีย์ Stripe Billing แล้ว คุณสามารถกดยกเลิกได้จากหน้า My Studio → การชำระเงิน โดยสิทธิ์การใช้งานจะคงอยู่จนถึงสิ้นสุดรอบบิลปัจจุบัน',
+      'ชำระผ่านการสแกน QR Code ธนาคารและอัปโหลดรูปสลิปโอนเงินในหน้าแพ็กเกจ จากนั้นผู้ดูแลระบบจะตรวจสอบยอดและอนุมัติสิทธิ์สมาชิก 30 วัน พร้อมปลดล็อกคลัง GitHub Repositories ให้ทันทีเมื่อผ่านการตรวจสอบ',
     sortOrder: 6,
   },
 ];

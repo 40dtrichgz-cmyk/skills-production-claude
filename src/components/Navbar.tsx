@@ -31,7 +31,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#0C0C0C]/92 border-b border-white/[0.08]">
+    <header className="sticky top-0 z-40 w-full bg-[#0C0C0C]/78 border-b border-white/[0.08]">
       {announcement && announcement.isActive && !dismissedAnnouncement ? (
         <div className="flex items-center justify-between gap-4 px-6 py-1.5 text-xs bg-[#17171C] border-b border-white/[0.06] text-[#D7E2EA]">
           <p className="truncate">

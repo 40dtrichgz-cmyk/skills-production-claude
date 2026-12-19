@@ -1,16 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
   CheckSquare,
   Copy,
+  Download,
   ExternalLink,
   Film,
   FolderTree,
   GitBranch,
   Info,
+  Lock,
+  Share2,
   ShieldAlert,
   Terminal,
+  Unlock,
   Workflow,
 } from 'lucide-react';
 import {
@@ -22,16 +26,65 @@ import {
   type WorkflowPackage,
 } from '../data/videoStudioThai';
 import { useApp } from '../context/AppContext';
+import { authFetch } from '../lib/firebase';
+import type { UnlockedRepoDTO } from '../shared/types';
 
 type StudioSectionTab = 'workflows' | 'repos' | 'director' | 'setup' | 'qa';
 
 export function VideoStudioPage() {
-  const { pushToast, navigate } = useApp();
+  const { pushToast, navigate, firebaseUser, me, setAuthModalOpen, startCheckout } = useApp();
   const [tab, setTab] = useState<StudioSectionTab>('workflows');
   const [repoGroup, setRepoGroup] = useState<'all' | 'animation_storytelling' | 'production_engine'>('all');
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>('roblox');
   const [ideaInput, setIdeaInput] = useState<string>('สร้างวิดีโอตลกสไตล์ Roblox เกี่ยวกับตัวละครที่อยู่ดีๆ ก็รวยขึ้นมาภายในวันเดียว');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Server-gated GitHub repo vault state
+  const [vaultRepos, setVaultRepos] = useState<UnlockedRepoDTO[]>([]);
+  const [allCloneScript, setAllCloneScript] = useState<string>('');
+  const [vaultUnlocked, setVaultUnlocked] = useState<boolean>(false);
+  const [loadingVault, setLoadingVault] = useState<boolean>(false);
+  const [downloadingBundle, setDownloadingBundle] = useState<boolean>(false);
+
+  const canTryVault = Boolean(firebaseUser && me?.hasRepoVaultAccess);
+
+  useEffect(() => {
+    let active = true;
+    if (!canTryVault) {
+      setVaultUnlocked(false);
+      setVaultRepos([]);
+      setAllCloneScript('');
+      return;
+    }
+
+    setLoadingVault(true);
+    authFetch('/api/studio/repos')
+      .then(async (res) => {
+        if (!active) return;
+        if (!res.ok) {
+          setVaultUnlocked(false);
+          setVaultRepos([]);
+          return;
+        }
+        const data = await res.json();
+        setVaultUnlocked(Boolean(data.unlocked));
+        setVaultRepos(data.repos ?? []);
+        setAllCloneScript(data.allCloneScript ?? '');
+      })
+      .catch(() => {
+        if (active) {
+          setVaultUnlocked(false);
+          setVaultRepos([]);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingVault(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [canTryVault, me?.effectiveTierLevel, me?.isAdmin]);
 
   const selectedWorkflow: WorkflowPackage = useMemo(
     () => STUDIO_WORKFLOWS.find((w) => w.id === selectedWorkflowId) ?? STUDIO_WORKFLOWS[0],
@@ -39,9 +92,55 @@ export function VideoStudioPage() {
   );
 
   const filteredRepos = useMemo(() => {
-    if (repoGroup === 'all') return STUDIO_REPOS;
-    return STUDIO_REPOS.filter((r) => r.group === repoGroup);
-  }, [repoGroup]);
+    const source = vaultUnlocked && vaultRepos.length > 0 ? vaultRepos : STUDIO_REPOS;
+    if (repoGroup === 'all') return source;
+    return source.filter((r) => r.group === repoGroup);
+  }, [repoGroup, vaultUnlocked, vaultRepos]);
+
+  const handleDownloadRepoBundle = async () => {
+    if (!vaultUnlocked) {
+      pushToast('กรุณาสมัครสมาชิกและรอการอนุมัติสลิปก่อนดาวน์โหลดรายการ Repository', 'error');
+      return;
+    }
+    setDownloadingBundle(true);
+    try {
+      const res = await authFetch('/api/studio/repos/download-token', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        pushToast(data.error || 'ไม่สามารถดาวน์โหลดไฟล์รายการ Repository ได้', 'error');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = data.downloadUrl;
+      a.download = data.fileName || 'develop-sitez-11-github-repos.md';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      pushToast('เริ่มดาวน์โหลดไฟล์รายการ 11 Repositories (.md) แล้ว', 'success');
+    } catch {
+      pushToast('เกิดข้อผิดพลาดระหว่างดาวน์โหลด', 'error');
+    } finally {
+      setDownloadingBundle(false);
+    }
+  };
+
+  const handleShareRepoLinks = async () => {
+    if (!vaultUnlocked || vaultRepos.length === 0) return;
+    const text = vaultRepos.map((r) => `${r.id}. ${r.name}: ${r.url}`).join('\n');
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'develop sitez - ai dea for u · 11 GitHub Repositories',
+          text,
+        });
+      } else {
+        await navigator.clipboard.writeText(text);
+        pushToast('คัดลอกลิงก์ GitHub ทั้ง 11 คลังสำหรับแชร์แล้ว', 'success');
+      }
+    } catch {
+      // User canceled share dialog
+    }
+  };
 
   // Simple client-side routing preview matching /video-director rules
   const routedPreview = useMemo(() => {
@@ -163,7 +262,7 @@ ffmpeg -version`;
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 active
                   ? 'bg-[#7621B0] text-white'
-                  : 'border border-white/[0.08] bg-[#121215] text-[#9299A3] hover:text-white'
+                  : 'border border-white/[0.08] bg-[#121215]/78 text-[#9299A3] hover:text-white'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -180,7 +279,7 @@ ffmpeg -version`;
             {STUDIO_WORKFLOWS.map((wf) => (
               <article
                 key={wf.id}
-                className="flex flex-col rounded-2xl border border-white/[0.08] bg-[#121215] p-6 hover:border-white/[0.2] transition-colors"
+                className="flex flex-col rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6 hover:border-white/[0.2] transition-colors"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-mono text-[#646973]">สายงาน {wf.code}</span>
@@ -226,7 +325,7 @@ ffmpeg -version`;
           </div>
 
           {/* Shared Production Pipeline */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#121215] p-6 sm:p-8">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6 sm:p-8">
             <h2 className="font-display text-2xl font-bold text-white">ลำดับสายการผลิตร่วมกัน (Shared Production Pipeline)</h2>
             <p className="mt-1 text-sm text-[#9299A3]">
               ทุกสายงานใช้โครงสร้างกลางเดียวกัน แต่จะเรียกเฉพาะสกิลและเอนจินที่จำเป็นต่อคำขอนั้นเท่านั้น
@@ -267,7 +366,7 @@ ffmpeg -version`;
       {/* TAB 2: INTERACTIVE MASTER VIDEO DIRECTOR */}
       {tab === 'director' ? (
         <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-6 space-y-5 rounded-2xl border border-white/[0.08] bg-[#121215] p-6">
+          <div className="lg:col-span-6 space-y-5 rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6">
             <h2 className="font-display text-2xl font-bold text-white">ทดลองจำลองการเลือกสายงาน (/video-director)</h2>
             <p className="text-sm text-[#9299A3]">
               พิมพ์ไอเดียคลิปภาษาไทยหรืออังกฤษ ระบบจะแสดงตัวอย่างการจับคู่เวิร์กโฟลว์และสร้างโครงสร้าง JSON มาตรฐานให้คัดลอกไปใช้งานได้ทันที
@@ -315,7 +414,7 @@ ffmpeg -version`;
             </div>
           </div>
 
-          <div className="lg:col-span-6 rounded-2xl border border-white/[0.08] bg-[#121215] p-6 flex flex-col">
+          <div className="lg:col-span-6 rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6 flex flex-col">
             <div className="flex items-center justify-between gap-4 mb-4">
               <h3 className="font-display text-lg font-semibold text-white">โครงสร้าง Input JSON มาตรฐาน</h3>
               <button
@@ -337,9 +436,89 @@ ffmpeg -version`;
         </div>
       ) : null}
 
-      {/* TAB 3: 11 REPOSITORIES */}
+      {/* TAB 3: 11 REPOSITORIES (LOCKED FOR NON-SUBSCRIBERS) */}
       {tab === 'repos' ? (
         <div className="mt-10 space-y-6">
+          {/* Vault Status Banner */}
+          {vaultUnlocked ? (
+            <div className="rounded-2xl border border-emerald-500/30 bg-[#101816]/85 p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-start gap-3">
+                <Unlock className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-display text-lg font-bold text-white">
+                    ปลดล็อกคลัง 11 GitHub Repositories แล้ว
+                  </h2>
+                  <p className="text-xs text-emerald-100/80 mt-0.5">
+                    สิทธิ์สมาชิกของคุณผ่านการตรวจสอบแล้ว สามารถเปิดลิงก์ต้นทาง คัดลอกคำสั่ง Clone ดาวน์โหลดไฟล์รายการ (.md) และแชร์ลิงก์ได้ทันที
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={downloadingBundle}
+                  onClick={() => void handleDownloadRepoBundle()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#7621B0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8B29CC] disabled:opacity-60 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{downloadingBundle ? 'กำลังเตรียมไฟล์...' : 'ดาวน์โหลดรายการ Repo (.md)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void copyText('clone-all', allCloneScript, 'คำสั่ง Clone ทั้ง 11 คลัง')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0C0C0C]/80 px-3.5 py-2 text-xs font-medium text-white hover:border-white/30 cursor-pointer"
+                >
+                  {copiedKey === 'clone-all' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>คัดลอก Clone ทั้งหมด</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleShareRepoLinks()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0C0C0C]/80 px-3.5 py-2 text-xs font-medium text-white hover:border-white/30 cursor-pointer"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>แชร์ลิงก์</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#B600A8]/40 bg-[#17121C]/88 p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7621B0]/25 border border-[#B600A8]/40 shrink-0">
+                  <Lock className="h-5 w-5 text-[#E8B8FF]" />
+                </div>
+                <div>
+                  <h2 className="font-display text-xl font-bold text-white">
+                    คลัง GitHub Repositories ถูกล็อกเฉพาะสมาชิก
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#D7E2EA]/85 mt-1 max-w-2xl leading-relaxed">
+                    {loadingVault
+                      ? 'กำลังตรวจสอบสิทธิ์สมาชิกของคุณ...'
+                      : 'ลิงก์ GitHub, คำสั่ง git clone, การดาวน์โหลดไฟล์รายการ และการแชร์ลิงก์ทั้งหมดสงวนสิทธิ์เฉพาะสมาชิก Creator หรือ Pro Studio ที่ชำระเงินผ่าน QR ธนาคารและได้รับการอนุมัติสลิปแล้วเท่านั้น'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2.5 shrink-0">
+                {!firebaseUser ? (
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(true)}
+                    className="rounded-lg border border-white/20 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/[0.08] cursor-pointer"
+                  >
+                    เข้าสู่ระบบ
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void startCheckout('creator')}
+                  className="rounded-lg bg-[#7621B0] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#8B29CC] cursor-pointer"
+                >
+                  สมัครสมาชิกผ่าน QR ธนาคารเพื่อปลดล็อก
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap gap-2">
               {[
@@ -354,7 +533,7 @@ ffmpeg -version`;
                   className={`rounded-md px-3.5 py-2 text-xs font-medium cursor-pointer ${
                     repoGroup === opt.id
                       ? 'bg-[#7621B0] text-white'
-                      : 'border border-white/[0.08] bg-[#121215] text-[#9299A3] hover:text-white'
+                      : 'border border-white/[0.08] bg-[#121215]/78 text-[#9299A3] hover:text-white'
                   }`}
                 >
                   {opt.label}
@@ -364,40 +543,80 @@ ffmpeg -version`;
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {filteredRepos.map((repo) => (
-              <article key={repo.id} className="rounded-2xl border border-white/[0.08] bg-[#121215] p-6 flex flex-col">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-[#646973]">
-                      {String(repo.id).padStart(2, '0')} · {repo.groupLabel}
-                    </p>
-                    <h3 className="mt-1 font-display text-xl font-bold text-white">{repo.name}</h3>
+            {filteredRepos.map((repo) => {
+              const unlockedItem = vaultUnlocked ? (repo as UnlockedRepoDTO) : null;
+              return (
+                <article key={repo.id} className="rounded-2xl border border-white/[0.08] bg-[#121215]/80 p-6 flex flex-col">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs text-[#646973]">
+                        {String(repo.id).padStart(2, '0')} · {repo.groupLabel}
+                      </p>
+                      <h3 className="mt-1 font-display text-xl font-bold text-white">{repo.name}</h3>
+                    </div>
+                    {unlockedItem ? (
+                      <a
+                        href={unlockedItem.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-200 hover:border-emerald-400 shrink-0"
+                      >
+                        <span>GitHub</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!firebaseUser) setAuthModalOpen(true);
+                          else void startCheckout('creator');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#0C0C0C]/80 px-2.5 py-1 text-xs text-[#9299A3] hover:text-white hover:border-[#B600A8] shrink-0 cursor-pointer"
+                      >
+                        <Lock className="h-3 w-3" />
+                        <span>ล็อก</span>
+                      </button>
+                    )}
                   </div>
-                  <a
-                    href={repo.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2.5 py-1 text-xs text-[#D7E2EA] hover:border-white/30 shrink-0"
-                  >
-                    <span>GitHub</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
 
-                <p className="mt-2.5 text-sm text-[#D7E2EA]/90">{repo.purpose}</p>
-                <ul className="mt-3 space-y-1 text-xs text-[#9299A3]">
-                  {repo.capabilities.map((cap) => (
-                    <li key={cap}>– {cap}</li>
-                  ))}
-                </ul>
+                  <p className="mt-2.5 text-sm text-[#D7E2EA]/90">{repo.purpose}</p>
+                  <ul className="mt-3 space-y-1 text-xs text-[#9299A3]">
+                    {repo.capabilities.map((cap) => (
+                      <li key={cap}>– {cap}</li>
+                    ))}
+                  </ul>
 
-                <div className="mt-auto pt-4 mt-4 border-t border-white/[0.06] space-y-1 text-xs">
-                  <p className="text-[#BBCCD7]">บทบาทใน Studio: {repo.roleInStudio}</p>
-                  <p className="text-[#9299A3]">สถานะ: {repo.status}</p>
-                  <p className="text-[#646973]">ลิขสิทธิ์: {repo.licenseNote}</p>
-                </div>
-              </article>
-            ))}
+                  {unlockedItem ? (
+                    <div className="mt-4 flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0C0C0C]/85 px-3 py-2">
+                      <code className="flex-1 truncate font-mono text-[11px] text-[#D7E2EA]">
+                        {unlockedItem.cloneCommand}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(`repo-${repo.id}`, unlockedItem.cloneCommand, `คำสั่ง Clone ${repo.name}`)}
+                        className="text-[#9299A3] hover:text-white shrink-0 cursor-pointer"
+                        aria-label={`คัดลอกคำสั่ง Clone ${repo.name}`}
+                      >
+                        {copiedKey === `repo-${repo.id}` ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#0C0C0C]/70 px-3 py-2 text-[11px] text-[#646973]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Lock className="h-3 w-3 text-[#B600A8]" />
+                        <span>ซ่อนลิงก์ GitHub · ดาวน์โหลด &amp; แชร์ได้หลังสมัครสมาชิก</span>
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="mt-auto pt-4 mt-4 border-t border-white/[0.06] space-y-1 text-xs">
+                    <p className="text-[#BBCCD7]">บทบาทใน Studio: {repo.roleInStudio}</p>
+                    <p className="text-[#9299A3]">สถานะ: {unlockedItem ? 'พร้อมเข้าถึงและคัดลอกคำสั่ง Clone' : repo.status}</p>
+                    <p className="text-[#646973]">ลิขสิทธิ์: {repo.licenseNote}</p>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       ) : null}
@@ -405,7 +624,7 @@ ffmpeg -version`;
       {/* TAB 4: WINDOWS SETUP & PROJECT STRUCTURE */}
       {tab === 'setup' ? (
         <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-6 rounded-2xl border border-white/[0.08] bg-[#121215] p-6 space-y-4">
+          <div className="lg:col-span-6 rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6 space-y-4">
             <div className="flex items-center gap-2 text-white">
               <FolderTree className="h-5 w-5 text-[#B600A8]" />
               <h2 className="font-display text-xl font-bold">โครงสร้างโฟลเดอร์แนะนำ (unified-video-studio)</h2>
@@ -419,7 +638,7 @@ ffmpeg -version`;
           </div>
 
           <div className="lg:col-span-6 space-y-6">
-            <div className="rounded-2xl border border-white/[0.08] bg-[#121215] p-6 space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="font-display text-xl font-bold text-white">คำสั่งตรวจสอบเครื่อง Windows (PowerShell)</h2>
                 <button
@@ -439,7 +658,7 @@ ffmpeg -version`;
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#121215] p-6 space-y-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6 space-y-3">
               <h3 className="font-display text-lg font-semibold text-white">แผนดำเนินการ 6 เฟส (MVP Execution Strategy)</h3>
               <div className="space-y-3">
                 {MVP_PHASES.map((p) => (
@@ -459,7 +678,7 @@ ffmpeg -version`;
       {/* TAB 5: QA & LICENSE AUDIT */}
       {tab === 'qa' ? (
         <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-6 rounded-2xl border border-white/[0.08] bg-[#121215] p-6">
+          <div className="lg:col-span-6 rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6">
             <div className="flex items-center gap-2 text-white mb-4">
               <CheckSquare className="h-5 w-5 text-[#B600A8]" />
               <h2 className="font-display text-xl font-bold">เช็กลิสต์ทดสอบคุณภาพ 10 ข้อ (QA Checklist)</h2>
@@ -479,7 +698,7 @@ ffmpeg -version`;
             </p>
           </div>
 
-          <div className="lg:col-span-6 rounded-2xl border border-white/[0.08] bg-[#121215] p-6 space-y-4">
+          <div className="lg:col-span-6 rounded-2xl border border-white/[0.08] bg-[#121215]/78 p-6 space-y-4">
             <div className="flex items-center gap-2 text-white">
               <ShieldAlert className="h-5 w-5 text-amber-400" />
               <h2 className="font-display text-xl font-bold">แนวทางตรวจลิขสิทธิ์ก่อนทำ SaaS (License Audit)</h2>

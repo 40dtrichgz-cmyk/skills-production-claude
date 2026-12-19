@@ -12,7 +12,7 @@ export function SkillCard({ product }: SkillCardProps) {
   const isSaved = me?.savedProductIds.includes(product.id) ?? false;
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#121215] transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:border-white/[0.18]">
+    <article className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#121215]/78 transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:border-white/[0.18]">
       <button
         type="button"
         onClick={() => navigate('product', product.slug)}

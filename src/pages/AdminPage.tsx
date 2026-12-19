@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, CreditCard, FileText, Layers, Plus, Trash2, Users } from 'lucide-react';
+import { BarChart3, CheckCircle2, CreditCard, FileText, Layers, Plus, QrCode, Trash2, Upload, Users, XCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { authFetch } from '../lib/firebase';
-import type { AnnouncementDTO, FaqDTO, PlanDTO, ProductDTO } from '../shared/types';
+import type { AnnouncementDTO, FaqDTO, PaymentSlipDTO, PlanDTO, ProductDTO } from '../shared/types';
 
-type AdminTab = 'analytics' | 'products' | 'plans' | 'members' | 'cms';
+type AdminTab = 'slips' | 'analytics' | 'products' | 'plans' | 'members' | 'cms';
 
 const THAI_CATEGORIES = [
   { slug: 'video-editing', label: 'การตัดต่อวิดีโอและแอนิเมชัน' },
@@ -73,7 +73,7 @@ interface TrialRow {
 
 export function AdminPage() {
   const { me, firebaseUser, authReady, pushToast, refreshBootstrap, navigate } = useApp();
-  const [tab, setTab] = useState<AdminTab>('analytics');
+  const [tab, setTab] = useState<AdminTab>('slips');
   const [loading, setLoading] = useState(false);
 
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
@@ -83,6 +83,19 @@ export function AdminPage() {
   const [trialRows, setTrialRows] = useState<TrialRow[]>([]);
   const [cmsFaqs, setCmsFaqs] = useState<FaqDTO[]>([]);
   const [cmsAnnouncements, setCmsAnnouncements] = useState<AnnouncementDTO[]>([]);
+
+  // Bank QR & Slip verification state
+  const [slips, setSlips] = useState<PaymentSlipDTO[]>([]);
+  const [bankName, setBankName] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [promptpayId, setPromptpayId] = useState('');
+  const [qrImageData, setQrImageData] = useState('');
+  const [bankInstructions, setBankInstructions] = useState('');
+  const [savingBank, setSavingBank] = useState(false);
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
+  const [previewSlipUrl, setPreviewSlipUrl] = useState<string | null>(null);
 
   // Forms
   const [newFaqQ, setNewFaqQ] = useState('');
@@ -101,12 +114,14 @@ export function AdminPage() {
     if (!me?.isAdmin) return;
     setLoading(true);
     try {
-      const [aRes, pRes, plRes, mRes, cRes] = await Promise.all([
+      const [aRes, pRes, plRes, mRes, cRes, bRes, sRes] = await Promise.all([
         authFetch('/api/admin/analytics'),
         authFetch('/api/admin/products'),
         authFetch('/api/admin/plans'),
         authFetch('/api/admin/members'),
         authFetch('/api/admin/cms'),
+        authFetch('/api/admin/bank-settings'),
+        authFetch('/api/admin/slips'),
       ]);
       if (aRes.ok) setAnalytics(await aRes.json());
       if (pRes.ok) {
@@ -126,6 +141,22 @@ export function AdminPage() {
         const d = await cRes.json();
         setCmsFaqs(d.faqs ?? []);
         setCmsAnnouncements(d.announcements ?? []);
+      }
+      if (bRes.ok) {
+        const d = await bRes.json();
+        const bs = d.bankSettings;
+        if (bs) {
+          setBankName(bs.bankName || '');
+          setAccountName(bs.accountName || '');
+          setAccountNumber(bs.accountNumber || '');
+          setPromptpayId(bs.promptpayId || '');
+          setQrImageData(bs.qrImageData || '');
+          setBankInstructions(bs.instructions || '');
+        }
+      }
+      if (sRes.ok) {
+        const d = await sRes.json();
+        setSlips(d.slips ?? []);
       }
     } catch {
       pushToast('ไม่สามารถโหลดข้อมูลหน้าผู้ดูแลระบบได้', 'error');
@@ -279,7 +310,79 @@ export function AdminPage() {
     await Promise.all([loadAll(), refreshBootstrap()]);
   };
 
+  const handleQrFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      pushToast('รองรับเฉพาะไฟล์รูป JPG, PNG หรือ WebP เท่านั้น', 'error');
+      return;
+    }
+    if (file.size > 1.5 * 1024 * 1024) {
+      pushToast('ขนาดรูป QR Code ต้องไม่เกิน 1.5 MB', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setQrImageData(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const saveBankSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBank(true);
+    try {
+      const res = await authFetch('/api/admin/bank-settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          bankName: bankName.trim(),
+          accountName: accountName.trim(),
+          accountNumber: accountNumber.trim(),
+          promptpayId: promptpayId.trim(),
+          qrImageData,
+          instructions: bankInstructions.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        pushToast(data.error || 'ไม่สามารถบันทึกข้อมูลธนาคาร QR ได้', 'error');
+        return;
+      }
+      pushToast('บันทึกข้อมูลธนาคารและรูป QR Code เรียบร้อยแล้ว', 'success');
+      await Promise.all([loadAll(), refreshBootstrap()]);
+    } finally {
+      setSavingBank(false);
+    }
+  };
+
+  const reviewSlip = async (slipId: number, action: 'approve' | 'reject') => {
+    setReviewingId(slipId);
+    try {
+      const res = await authFetch(`/api/admin/slips/${slipId}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ action, adminNote: reviewNotes[slipId] || '' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        pushToast(data.error || 'ไม่สามารถบันทึกผลการตรวจสลิปได้', 'error');
+        return;
+      }
+      pushToast(
+        action === 'approve'
+          ? 'อนุมัติสลิปและเปิดสิทธิ์สมาชิก 30 วัน + คลัง GitHub เรียบร้อยแล้ว'
+          : 'ปฏิเสธสลิปเรียบร้อยแล้ว',
+        action === 'approve' ? 'success' : 'info',
+      );
+      await loadAll();
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  const pendingCount = slips.filter((s) => s.status === 'pending').length;
+
   const tabs: { id: AdminTab; label: string; icon: typeof BarChart3 }[] = [
+    { id: 'slips', label: `อนุมัติสลิป & QR (${pendingCount})`, icon: QrCode },
     { id: 'analytics', label: 'ข้อมูลวิเคราะห์', icon: BarChart3 },
     { id: 'products', label: 'ทักษะและสิทธิ์ทดลอง', icon: Layers },
     { id: 'plans', label: 'แพ็กเกจและราคา', icon: CreditCard },
@@ -317,6 +420,242 @@ export function AdminPage() {
       </div>
 
       {loading ? <p className="mt-6 text-xs text-[#9299A3]">กำลังซิงก์ข้อมูลจากฐานข้อมูล...</p> : null}
+
+      {tab === 'slips' ? (
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+          {/* Bank QR Settings Form */}
+          <form
+            onSubmit={(e) => void saveBankSettings(e)}
+            className="lg:col-span-5 rounded-2xl border border-white/[0.08] bg-[#121215]/82 p-6 space-y-4 h-fit"
+          >
+            <div>
+              <h2 className="font-display text-xl font-bold text-white">ตั้งค่าบัญชี &amp; QR Code ธนาคาร</h2>
+              <p className="text-xs text-[#9299A3] mt-1">
+                อัปโหลดรูป QR Code และเลขที่บัญชีจริงของร้าน เพื่อแสดงให้ลูกค้าสแกนโอนในหน้าแพ็กเกจ
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="admin-qr-upload" className="block text-xs text-[#D7E2EA] mb-1.5">
+                รูป QR Code ธนาคาร / PromptPay (JPG, PNG, WebP)
+              </label>
+              <label
+                htmlFor="admin-qr-upload"
+                className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#0C0C0C]/80 p-4 cursor-pointer hover:border-[#B600A8]"
+              >
+                {qrImageData ? (
+                  <div className="space-y-2 text-center">
+                    <div className="mx-auto w-36 rounded-lg bg-white p-1.5">
+                      <img src={qrImageData} alt="Bank QR Preview" className="w-full h-auto object-contain" />
+                    </div>
+                    <p className="text-[11px] text-[#BBCCD7]">คลิกเพื่อเปลี่ยนรูป QR</p>
+                  </div>
+                ) : (
+                  <>
+                    <Upload className="h-5 w-5 text-[#BBCCD7]" />
+                    <span className="text-xs text-[#D7E2EA]">คลิกเพื่ออัปโหลดรูป QR Code</span>
+                  </>
+                )}
+                <input
+                  id="admin-qr-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleQrFileUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#9299A3] mb-1">ชื่อธนาคาร *</label>
+              <input
+                required
+                value={bankName}
+                onChange={(e) => setBankName(e.target.value)}
+                placeholder="เช่น ธนาคารกสิกรไทย (KBank)"
+                className="w-full rounded-lg border border-white/15 bg-[#0C0C0C] px-3 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#9299A3] mb-1">ชื่อบัญชี *</label>
+              <input
+                required
+                value={accountName}
+                onChange={(e) => setAccountName(e.target.value)}
+                placeholder="ชื่อ-นามสกุล หรือชื่อบริษัท"
+                className="w-full rounded-lg border border-white/15 bg-[#0C0C0C] px-3 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-[#9299A3] mb-1">เลขที่บัญชี</label>
+                <input
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value)}
+                  placeholder="xxx-x-xxxxx-x"
+                  className="w-full rounded-lg border border-white/15 bg-[#0C0C0C] px-3 py-2 text-xs font-mono text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[#9299A3] mb-1">เบอร์/เลขพร้อมเพย์</label>
+                <input
+                  value={promptpayId}
+                  onChange={(e) => setPromptpayId(e.target.value)}
+                  placeholder="08x-xxx-xxxx"
+                  className="w-full rounded-lg border border-white/15 bg-[#0C0C0C] px-3 py-2 text-xs font-mono text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#9299A3] mb-1">คำแนะนำการโอนเงิน</label>
+              <textarea
+                rows={2}
+                value={bankInstructions}
+                onChange={(e) => setBankInstructions(e.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-[#0C0C0C] px-3 py-2 text-xs text-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingBank}
+              className="w-full rounded-lg bg-[#7621B0] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#8B29CC] disabled:opacity-60 cursor-pointer"
+            >
+              {savingBank ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า QR ธนาคาร'}
+            </button>
+          </form>
+
+          {/* Slip Review Queue */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-bold text-white">
+                รายการสลิปโอนเงิน ({slips.length})
+              </h2>
+              <span className="text-xs text-amber-300">รอตรวจสอบ: {pendingCount} รายการ</span>
+            </div>
+
+            {slips.length === 0 ? (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#121215]/82 p-10 text-center text-sm text-[#9299A3]">
+                ยังไม่มีสลิปโอนเงินที่ส่งเข้ามาในระบบ
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {slips.map((slip) => (
+                  <div
+                    key={slip.id}
+                    className="rounded-2xl border border-white/[0.08] bg-[#121215]/82 p-5 flex flex-col sm:flex-row gap-4"
+                  >
+                    {slip.slipImageData ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewSlipUrl(slip.slipImageData || null)}
+                        className="shrink-0 w-full sm:w-28 h-36 overflow-hidden rounded-xl border border-white/15 bg-[#0C0C0C] cursor-pointer hover:border-[#B600A8]"
+                      >
+                        <img
+                          src={slip.slipImageData}
+                          alt={`สลิป #${slip.id}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ) : null}
+
+                    <div className="flex-1 space-y-2 min-w-0">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="font-display text-base font-bold text-white">
+                            {slip.planName}{' '}
+                            <span className="font-mono text-sm text-[#BBCCD7]">
+                              ({slip.amountThb.toLocaleString()} บาท)
+                            </span>
+                          </p>
+                          <p className="text-xs text-[#9299A3]">
+                            {slip.userDisplayName || 'สมาชิก'} · {slip.userEmail}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-xs font-semibold ${
+                            slip.status === 'approved'
+                              ? 'text-emerald-300'
+                              : slip.status === 'rejected'
+                                ? 'text-rose-300'
+                                : 'text-amber-300'
+                          }`}
+                        >
+                          {slip.status === 'approved'
+                            ? 'อนุมัติแล้ว'
+                            : slip.status === 'rejected'
+                              ? 'ปฏิเสธ'
+                              : 'รอตรวจสอบ'}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-[#D7E2EA]/85">
+                        ธนาคาร: {slip.senderBank} · โอนเมื่อ {slip.transferDate || '-'} {slip.transferTime || ''}
+                      </p>
+                      {slip.referenceNote ? (
+                        <p className="text-xs text-[#9299A3]">หมายเหตุผู้ใช้: {slip.referenceNote}</p>
+                      ) : null}
+
+                      {slip.status === 'pending' ? (
+                        <div className="pt-2 space-y-2">
+                          <input
+                            type="text"
+                            placeholder="หมายเหตุการตรวจสอบ (ไม่บังคับ)"
+                            value={reviewNotes[slip.id] || ''}
+                            onChange={(e) =>
+                              setReviewNotes((prev) => ({ ...prev, [slip.id]: e.target.value }))
+                            }
+                            className="w-full rounded-lg border border-white/15 bg-[#0C0C0C] px-3 py-1.5 text-xs text-white"
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={reviewingId === slip.id}
+                              onClick={() => void reviewSlip(slip.id, 'approve')}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>อนุมัติสิทธิ์ 30 วัน</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={reviewingId === slip.id}
+                              onClick={() => void reviewSlip(slip.id, 'reject')}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/10 disabled:opacity-50 cursor-pointer"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              <span>ปฏิเสธสลิป</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-[#646973] pt-1">
+                          ตรวจสอบโดย {slip.reviewedBy || 'admin'} · {slip.adminNote}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Full-size Slip Image Lightbox */}
+          {previewSlipUrl ? (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+              onClick={() => setPreviewSlipUrl(null)}
+            >
+              <div className="relative max-w-lg w-full rounded-2xl border border-white/15 bg-[#121215] p-3">
+                <img src={previewSlipUrl} alt="สลิปขนาดเต็ม" className="w-full h-auto max-h-[82vh] object-contain rounded-xl" />
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {tab === 'analytics' && analytics ? (
         <div className="mt-8 space-y-8">

@@ -4,9 +4,11 @@ import { z } from 'zod';
 import { db } from '../db/index.ts';
 import {
   announcements,
+  bankSettings,
   downloads,
   faqs,
   orders,
+  paymentSlips,
   productCategories,
   products,
   productVersions,
@@ -19,6 +21,7 @@ import {
 } from '../db/schema.ts';
 import { requireAdmin, type AuthRequest } from '../middleware/auth.ts';
 import { ensureSeeded } from '../db/seed.ts';
+import { syncSubscriptionEntitlements } from '../lib/entitlements.ts';
 
 export const adminRouter = Router();
 
@@ -509,3 +512,229 @@ adminRouter.patch('/announcements/:id', async (req: AuthRequest, res) => {
   const [updated] = await db.update(announcements).set({ isActive }).where(eq(announcements.id, id)).returning();
   res.json({ announcement: updated });
 });
+
+// ---------------------------------------------------------------------------
+// Thai Bank QR Settings & Payment Slip Verification (Admin Only)
+// ---------------------------------------------------------------------------
+function isSafeQrImage(val: string): boolean {
+  if (!val) return true;
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val)) return true;
+  return isSafeUrl(val);
+}
+
+const bankSettingsSchema = z.object({
+  bankName: z.string().min(1).max(120),
+  accountName: z.string().min(1).max(120),
+  accountNumber: z.string().max(60).default(''),
+  promptpayId: z.string().max(60).default(''),
+  qrImageData: z
+    .string()
+    .max(2_200_000)
+    .refine(isSafeQrImage, 'รองรับเฉพาะไฟล์รูป JPG, PNG, WebP หรือ URL แบบ https ที่ปลอดภัย')
+    .default(''),
+  instructions: z.string().max(600).default(''),
+});
+
+adminRouter.get('/bank-settings', async (_req: AuthRequest, res) => {
+  try {
+    await ensureSeeded();
+    const rows = await db.select().from(bankSettings).limit(1);
+    res.json({
+      bankSettings: rows[0] ?? {
+        bankName: '',
+        accountName: '',
+        accountNumber: '',
+        promptpayId: '',
+        qrImageData: '',
+        instructions: '',
+        isConfigured: false,
+      },
+    });
+  } catch (err) {
+    console.error('GET /api/admin/bank-settings error:', err);
+    res.status(500).json({ error: 'ไม่สามารถโหลดข้อมูลบัญชีธนาคาร QR ได้' });
+  }
+});
+
+adminRouter.patch('/bank-settings', async (req: AuthRequest, res) => {
+  const parsed = bankSettingsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'ข้อมูลบัญชีธนาคาร QR ไม่ถูกต้อง' });
+    return;
+  }
+
+  try {
+    await ensureSeeded();
+    const data = parsed.data;
+    const isConfigured = Boolean(
+      data.bankName.trim() && data.accountName.trim() && (data.qrImageData.trim() || data.accountNumber.trim() || data.promptpayId.trim()),
+    );
+    const existing = await db.select().from(bankSettings).limit(1);
+
+    let updated;
+    if (existing.length === 0) {
+      [updated] = await db
+        .insert(bankSettings)
+        .values({ ...data, isConfigured, updatedAt: new Date() })
+        .returning();
+    } else {
+      [updated] = await db
+        .update(bankSettings)
+        .set({ ...data, isConfigured, updatedAt: new Date() })
+        .where(eq(bankSettings.id, existing[0].id))
+        .returning();
+    }
+
+    res.json({ bankSettings: updated });
+  } catch (err) {
+    console.error('PATCH /api/admin/bank-settings error:', err);
+    res.status(500).json({ error: 'ไม่สามารถบันทึกข้อมูลบัญชีธนาคาร QR ได้' });
+  }
+});
+
+adminRouter.get('/slips', async (_req: AuthRequest, res) => {
+  try {
+    await ensureSeeded();
+    const rows = await db
+      .select({
+        id: paymentSlips.id,
+        profileId: paymentSlips.profileId,
+        orderId: paymentSlips.orderId,
+        planId: paymentSlips.planId,
+        planName: subscriptionPlans.name,
+        amountThb: paymentSlips.amountThb,
+        transferDate: paymentSlips.transferDate,
+        transferTime: paymentSlips.transferTime,
+        senderBank: paymentSlips.senderBank,
+        referenceNote: paymentSlips.referenceNote,
+        slipImageData: paymentSlips.slipImageData,
+        status: paymentSlips.status,
+        adminNote: paymentSlips.adminNote,
+        reviewedBy: paymentSlips.reviewedBy,
+        reviewedAt: paymentSlips.reviewedAt,
+        createdAt: paymentSlips.createdAt,
+        userEmail: profiles.email,
+        userDisplayName: profiles.displayName,
+      })
+      .from(paymentSlips)
+      .innerJoin(profiles, eq(paymentSlips.profileId, profiles.id))
+      .leftJoin(subscriptionPlans, eq(paymentSlips.planId, subscriptionPlans.id))
+      .orderBy(desc(paymentSlips.createdAt))
+      .limit(100);
+
+    res.json({
+      slips: rows.map((r) => ({
+        ...r,
+        planName: r.planName || 'แพ็กเกจสมาชิก',
+      })),
+    });
+  } catch (err) {
+    console.error('GET /api/admin/slips error:', err);
+    res.status(500).json({ error: 'ไม่สามารถโหลดรายการสลิปโอนเงินได้' });
+  }
+});
+
+const slipReviewSchema = z.object({
+  action: z.enum(['approve', 'reject']),
+  adminNote: z.string().max(400).optional().default(''),
+});
+
+adminRouter.post('/slips/:id/review', async (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  const parsed = slipReviewSchema.safeParse(req.body);
+  if (!Number.isInteger(id) || id <= 0 || !parsed.success) {
+    res.status(400).json({ error: 'ข้อมูลการตรวจสอบสลิปไม่ถูกต้อง' });
+    return;
+  }
+
+  try {
+    const [slip] = await db.select().from(paymentSlips).where(eq(paymentSlips.id, id)).limit(1);
+    if (!slip) {
+      res.status(404).json({ error: 'ไม่พบสลิปโอนเงินรายการนี้' });
+      return;
+    }
+
+    const reviewer = req.user?.email || 'admin';
+    const now = new Date();
+    const note = parsed.data.adminNote.trim();
+
+    if (parsed.data.action === 'approve') {
+      const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const providerSubId = `bank_qr_slip_${slip.id}`;
+
+      await db
+        .update(paymentSlips)
+        .set({
+          status: 'approved',
+          adminNote: note || 'ตรวจสอบสลิปถูกต้อง อนุมัติสิทธิ์ 30 วัน',
+          reviewedBy: reviewer,
+          reviewedAt: now,
+        })
+        .where(eq(paymentSlips.id, slip.id));
+
+      await db
+        .update(orders)
+        .set({
+          status: 'paid',
+          paymentMethodLabel: 'โอนเงิน QR ธนาคาร (อนุมัติแล้ว)',
+          updatedAt: now,
+        })
+        .where(eq(orders.id, slip.orderId));
+
+      await db
+        .insert(subscriptions)
+        .values({
+          profileId: slip.profileId,
+          planId: slip.planId,
+          provider: 'bank_qr',
+          providerCustomerId: `profile_${slip.profileId}`,
+          providerSubscriptionId: providerSubId,
+          status: 'active',
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          cancelAtPeriodEnd: false,
+        })
+        .onConflictDoUpdate({
+          target: subscriptions.providerSubscriptionId,
+          set: {
+            planId: slip.planId,
+            status: 'active',
+            currentPeriodStart: now,
+            currentPeriodEnd: periodEnd,
+            cancelAtPeriodEnd: false,
+            updatedAt: now,
+          },
+        });
+
+      await syncSubscriptionEntitlements(slip.profileId);
+
+      res.json({ ok: true, status: 'approved', periodEnd: periodEnd.toISOString() });
+      return;
+    }
+
+    await db
+      .update(paymentSlips)
+      .set({
+        status: 'rejected',
+        adminNote: note || 'สลิปไม่ถูกต้องหรือไม่พบยอดโอน กรุณาส่งใหม่อีกครั้ง',
+        reviewedBy: reviewer,
+        reviewedAt: now,
+      })
+      .where(eq(paymentSlips.id, slip.id));
+
+    await db
+      .update(orders)
+      .set({
+        status: 'failed',
+        paymentMethodLabel: 'โอนเงิน QR ธนาคาร (ปฏิเสธสลิป)',
+        updatedAt: now,
+      })
+      .where(eq(orders.id, slip.orderId));
+
+    res.json({ ok: true, status: 'rejected' });
+  } catch (err) {
+    console.error('POST /api/admin/slips/:id/review error:', err);
+    res.status(500).json({ error: 'ไม่สามารถบันทึกผลการตรวจสอบสลิปได้' });
+  }
+});
+

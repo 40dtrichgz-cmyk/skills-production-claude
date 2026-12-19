@@ -7,10 +7,12 @@ import { z } from 'zod';
 import { db } from './src/db/index.ts';
 import {
   announcements,
+  bankSettings,
   downloads,
   faqs,
   orders,
   paymentEvents,
+  paymentSlips,
   productCategories,
   products,
   productVersions,
@@ -29,7 +31,12 @@ import {
   getActiveSubscriptionForProfile,
   syncSubscriptionEntitlements,
 } from './src/lib/entitlements.ts';
-import { createDownloadToken, verifyDownloadToken } from './src/lib/signing.ts';
+import {
+  createDownloadToken,
+  createRepoBundleToken,
+  verifyDownloadToken,
+  verifyRepoBundleToken,
+} from './src/lib/signing.ts';
 import { buildSkillPackageZip } from './src/lib/zipBuilder.ts';
 import {
   getStripeClient,
@@ -38,6 +45,7 @@ import {
   isStripeWebhookConfigured,
 } from './src/lib/stripe.ts';
 import { adminRouter } from './src/routes/admin.ts';
+import { buildRepoBundleMarkdown, STUDIO_REPOS_SECURE } from './src/server/studioRepos.ts';
 
 dotenv.config();
 
@@ -221,7 +229,7 @@ app.post(
   },
 );
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '3mb' }));
 
 // ---------------------------------------------------------------------------
 // 2. Public Catalog, Skills Map, Plans, Showcase, FAQs
@@ -250,14 +258,26 @@ async function fetchEnrichedPublicProducts() {
 app.get('/api/bootstrap', async (_req, res) => {
   try {
     await ensureSeeded();
-    const [enrichedProducts, categories, plans, showcase, faqRows, activeAnnouncements] = await Promise.all([
+    const [enrichedProducts, categories, plans, showcase, faqRows, activeAnnouncements, bankRows] = await Promise.all([
       fetchEnrichedPublicProducts(),
       db.select().from(productCategories).orderBy(productCategories.sortOrder),
       db.select().from(subscriptionPlans).where(eq(subscriptionPlans.isActive, true)).orderBy(subscriptionPlans.sortOrder),
       db.select().from(showcaseItems).where(eq(showcaseItems.isPublished, true)).orderBy(showcaseItems.sortOrder),
       db.select().from(faqs).where(eq(faqs.isPublished, true)).orderBy(faqs.sortOrder),
       db.select().from(announcements).where(eq(announcements.isActive, true)).orderBy(desc(announcements.createdAt)).limit(1),
+      db.select().from(bankSettings).limit(1),
     ]);
+
+    const bank = bankRows[0] ?? {
+      bankName: '',
+      accountName: '',
+      accountNumber: '',
+      promptpayId: '',
+      qrImageData: '',
+      instructions:
+        'สแกน QR Code โอนเงินตามยอดแพ็กเกจ แล้วอัปโหลดรูปสลิปโอนเงิน ระบบจะเปิดสิทธิ์สมาชิกและปลดล็อกคลัง GitHub หลังจากผู้ดูแลตรวจสอบและอนุมัติแล้วเท่านั้น',
+      isConfigured: false,
+    };
 
     res.json({
       products: enrichedProducts,
@@ -266,6 +286,15 @@ app.get('/api/bootstrap', async (_req, res) => {
       showcase,
       faqs: faqRows,
       announcement: activeAnnouncements[0] ?? null,
+      bankSettings: {
+        bankName: bank.bankName,
+        accountName: bank.accountName,
+        accountNumber: bank.accountNumber,
+        promptpayId: bank.promptpayId,
+        qrImageData: bank.qrImageData,
+        instructions: bank.instructions,
+        isConfigured: bank.isConfigured,
+      },
       stripeConfigured: isStripeConfigured(),
       webhookConfigured: isStripeWebhookConfigured(),
     });
@@ -389,6 +418,28 @@ app.get('/api/me', requireAuth, async (req: AuthRequest, res) => {
       .orderBy(desc(orders.createdAt))
       .limit(30);
 
+    const userSlips = await db
+      .select({
+        id: paymentSlips.id,
+        orderId: paymentSlips.orderId,
+        planId: paymentSlips.planId,
+        planName: subscriptionPlans.name,
+        amountThb: paymentSlips.amountThb,
+        transferDate: paymentSlips.transferDate,
+        transferTime: paymentSlips.transferTime,
+        senderBank: paymentSlips.senderBank,
+        referenceNote: paymentSlips.referenceNote,
+        status: paymentSlips.status,
+        adminNote: paymentSlips.adminNote,
+        reviewedAt: paymentSlips.reviewedAt,
+        createdAt: paymentSlips.createdAt,
+      })
+      .from(paymentSlips)
+      .leftJoin(subscriptionPlans, eq(paymentSlips.planId, subscriptionPlans.id))
+      .where(eq(paymentSlips.profileId, profileId))
+      .orderBy(desc(paymentSlips.createdAt))
+      .limit(30);
+
     const effectiveTierLevel = req.isAdmin ? 2 : activeSub?.plan.tierLevel ?? 0;
     const effectivePlanSlug = req.isAdmin
       ? 'pro_studio'
@@ -396,6 +447,7 @@ app.get('/api/me', requireAuth, async (req: AuthRequest, res) => {
     const effectivePlanName = req.isAdmin
       ? 'ผู้ดูแลระบบ (สิทธิ์เต็ม)'
       : activeSub?.plan.name ?? 'Free Explorer (ฟรี)';
+    const hasRepoVaultAccess = Boolean(req.isAdmin || (activeSub && activeSub.plan.tierLevel >= 1));
 
     res.json({
       profile,
@@ -408,6 +460,7 @@ app.get('/api/me', requireAuth, async (req: AuthRequest, res) => {
             planName: activeSub.plan.name,
             tierLevel: activeSub.plan.tierLevel,
             priceThb: activeSub.plan.priceThb,
+            provider: activeSub.subscription.provider,
             status: activeSub.subscription.status,
             currentPeriodEnd: activeSub.subscription.currentPeriodEnd,
             cancelAtPeriodEnd: activeSub.subscription.cancelAtPeriodEnd,
@@ -417,10 +470,12 @@ app.get('/api/me', requireAuth, async (req: AuthRequest, res) => {
       effectiveTierLevel,
       effectivePlanSlug,
       effectivePlanName,
+      hasRepoVaultAccess,
       savedProductIds: savedRows.map((s) => s.productId),
       trials: userTrials,
       downloads: userDownloads,
       orders: userOrders,
+      slips: userSlips.map((s) => ({ ...s, planName: s.planName || 'แพ็กเกจสมาชิก' })),
       stripeConfigured: isStripeConfigured(),
     });
   } catch (err) {
@@ -749,24 +804,134 @@ app.post('/api/billing/create-checkout-session', requireAuth, async (req: AuthRe
   }
 });
 
-// Stripe subscription cancellation
-app.post('/api/billing/cancel', requireAuth, async (req: AuthRequest, res) => {
-  const activeSub = await getActiveSubscriptionForProfile(req.profileId!);
-  if (!activeSub || !activeSub.subscription.providerSubscriptionId) {
-    res.status(404).json({ error: 'ไม่พบการสมัครสมาชิกรายเดือนผ่าน Stripe ที่เปิดใช้งานอยู่ในบัญชีนี้' });
+// ---------------------------------------------------------------------------
+// 4. Bank QR Code + Payment Slip Upload (Approval strictly by Admin!)
+// ---------------------------------------------------------------------------
+const bankSlipSchema = z.object({
+  planSlug: z.string().min(2).max(60),
+  transferDate: z.string().max(40).default(''),
+  transferTime: z.string().max(20).default(''),
+  senderBank: z.string().min(1).max(80),
+  referenceNote: z.string().max(300).default(''),
+  slipImageData: z
+    .string()
+    .min(50)
+    .max(2_200_000)
+    .refine(
+      (val) => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val),
+      'รองรับเฉพาะไฟล์รูปสลิป JPG, PNG หรือ WebP ขนาดไม่เกิน 1.5MB',
+    ),
+});
+
+app.post('/api/billing/bank-qr/submit', requireAuth, async (req: AuthRequest, res) => {
+  const parsed = bankSlipSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: parsed.error.issues[0]?.message || 'ข้อมูลสลิปโอนเงินไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+    });
     return;
   }
 
-  const stripe = getStripeClient();
-  if (!stripe) {
-    res.status(503).json({ error: 'ยังไม่ได้ตั้งค่าคีย์ Stripe บนเซิร์ฟเวอร์' });
+  const { planSlug, transferDate, transferTime, senderBank, referenceNote, slipImageData } = parsed.data;
+  if (planSlug === 'free_explorer') {
+    res.status(400).json({ error: 'กรุณาเลือกแพ็กเกจสมาชิกแบบชำระเงิน (Creator หรือ Pro Studio)' });
     return;
   }
 
   try {
-    await stripe.subscriptions.update(activeSub.subscription.providerSubscriptionId, {
-      cancel_at_period_end: true,
+    await ensureSeeded();
+    const [plan] = await db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.slug, planSlug))
+      .limit(1);
+
+    if (!plan || !plan.isActive) {
+      res.status(404).json({ error: 'ไม่พบแพ็กเกจที่เลือก' });
+      return;
+    }
+
+    const [bank] = await db.select().from(bankSettings).limit(1);
+    if (!bank || !bank.isConfigured) {
+      res.status(503).json({
+        error: 'ผู้ดูแลระบบยังไม่ได้ตั้งค่า QR Code ธนาคาร กรุณาติดต่อผู้ดูแลระบบก่อนโอนเงิน',
+      });
+      return;
+    }
+
+    const profileId = req.profileId!;
+    const sessionRef = `bank_qr_${profileId}_${Date.now()}`;
+
+    const [order] = await db
+      .insert(orders)
+      .values({
+        profileId,
+        planId: plan.id,
+        provider: 'bank_qr',
+        providerSessionId: sessionRef,
+        amountThb: plan.priceThb,
+        currency: 'THB',
+        status: 'awaiting_verification',
+        paymentMethodLabel: 'โอนเงิน QR ธนาคาร (รอตรวจสลิป)',
+      })
+      .returning();
+
+    const [slip] = await db
+      .insert(paymentSlips)
+      .values({
+        profileId,
+        orderId: order.id,
+        planId: plan.id,
+        amountThb: plan.priceThb,
+        transferDate: transferDate.trim(),
+        transferTime: transferTime.trim(),
+        senderBank: senderBank.trim(),
+        referenceNote: referenceNote.trim(),
+        slipImageData,
+        status: 'pending',
+        adminNote: '',
+      })
+      .returning();
+
+    res.status(201).json({
+      ok: true,
+      message: 'ส่งสลิปโอนเงินเรียบร้อยแล้ว ระบบจะเปิดสิทธิ์สมาชิกหลังจากผู้ดูแลตรวจสอบและอนุมัติ',
+      slip: {
+        id: slip.id,
+        orderId: slip.orderId,
+        planId: slip.planId,
+        planName: plan.name,
+        amountThb: slip.amountThb,
+        status: slip.status,
+        createdAt: slip.createdAt,
+      },
     });
+  } catch (err) {
+    console.error('Bank QR submit error:', err);
+    res.status(500).json({ error: 'ไม่สามารถบันทึกสลิปโอนเงินได้ กรุณาลองใหม่อีกครั้ง' });
+  }
+});
+
+// Cancel active subscription (supports both bank_qr and Stripe)
+app.post('/api/billing/cancel', requireAuth, async (req: AuthRequest, res) => {
+  const activeSub = await getActiveSubscriptionForProfile(req.profileId!);
+  if (!activeSub) {
+    res.status(404).json({ error: 'ไม่พบการสมัครสมาชิกรายเดือนที่เปิดใช้งานอยู่ในบัญชีนี้' });
+    return;
+  }
+
+  try {
+    if (activeSub.subscription.provider === 'stripe' && activeSub.subscription.providerSubscriptionId) {
+      const stripe = getStripeClient();
+      if (!stripe) {
+        res.status(503).json({ error: 'ยังไม่ได้ตั้งค่าคีย์ Stripe บนเซิร์ฟเวอร์' });
+        return;
+      }
+      await stripe.subscriptions.update(activeSub.subscription.providerSubscriptionId, {
+        cancel_at_period_end: true,
+      });
+    }
+
     await db
       .update(subscriptions)
       .set({ cancelAtPeriodEnd: true, updatedAt: new Date() })
@@ -774,9 +939,78 @@ app.post('/api/billing/cancel', requireAuth, async (req: AuthRequest, res) => {
 
     res.json({ ok: true, cancelAtPeriodEnd: true });
   } catch (err) {
-    console.error('Stripe cancellation error:', err);
-    res.status(500).json({ error: 'ไม่สามารถยกเลิกการสมัครสมาชิกได้ในขณะนี้' });
+    console.error('Subscription cancellation error:', err);
+    res.status(500).json({ error: 'ไม่สามารถยกเลิกการต่ออายุสมาชิกได้ในขณะนี้' });
   }
+});
+
+// ---------------------------------------------------------------------------
+// 5. Locked GitHub Repositories Vault (Subscribers / Admins ONLY)
+// ---------------------------------------------------------------------------
+app.get('/api/studio/repos', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const activeSub = await getActiveSubscriptionForProfile(req.profileId!);
+    const unlocked = Boolean(req.isAdmin || (activeSub && activeSub.plan.tierLevel >= 1));
+
+    if (!unlocked) {
+      res.status(403).json({
+        unlocked: false,
+        error: 'คลัง GitHub Repositories และลิงก์ดาวน์โหลด/แชร์ สงวนสิทธิ์เฉพาะสมาชิก Creator หรือ Pro Studio ที่ได้รับการอนุมัติแล้วเท่านั้น',
+      });
+      return;
+    }
+
+    res.json({
+      unlocked: true,
+      repos: STUDIO_REPOS_SECURE,
+      allCloneScript: [
+        'mkdir ai-video-studio-repos; cd ai-video-studio-repos',
+        ...STUDIO_REPOS_SECURE.map((r) => r.cloneCommand),
+      ].join('\n'),
+    });
+  } catch (err) {
+    console.error('GET /api/studio/repos error:', err);
+    res.status(500).json({ error: 'ไม่สามารถตรวจสอบสิทธิ์คลัง GitHub Repositories ได้' });
+  }
+});
+
+app.post('/api/studio/repos/download-token', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const activeSub = await getActiveSubscriptionForProfile(req.profileId!);
+    const unlocked = Boolean(req.isAdmin || (activeSub && activeSub.plan.tierLevel >= 1));
+    if (!unlocked) {
+      res.status(403).json({
+        error: 'ไม่สามารถดาวน์โหลดรายการ GitHub Repositories ได้ กรุณาสมัครสมาชิกและรอการอนุมัติสลิปก่อน',
+      });
+      return;
+    }
+
+    const [profile] = await db.select().from(profiles).where(eq(profiles.id, req.profileId!)).limit(1);
+    const { token, expiresAt } = createRepoBundleToken(req.profileId!, profile?.email || 'member');
+    res.json({
+      downloadUrl: `/api/studio/repos/download?token=${encodeURIComponent(token)}`,
+      fileName: 'develop-sitez-11-github-repos.md',
+      expiresAt,
+    });
+  } catch (err) {
+    console.error('Repo bundle token error:', err);
+    res.status(500).json({ error: 'ไม่สามารถสร้างลิงก์ดาวน์โหลดรายการ Repository ได้' });
+  }
+});
+
+app.get('/api/studio/repos/download', async (req, res) => {
+  const token = String(req.query.token || '');
+  const payload = verifyRepoBundleToken(token);
+  if (!payload) {
+    res.status(403).json({ error: 'ลิงก์ดาวน์โหลดไม่ถูกต้องหรือหมดอายุแล้ว กรุณากดดาวน์โหลดใหม่อีกครั้ง' });
+    return;
+  }
+
+  const content = buildRepoBundleMarkdown(payload.email);
+  res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="develop-sitez-11-github-repos.md"');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(content);
 });
 
 // Admin routes

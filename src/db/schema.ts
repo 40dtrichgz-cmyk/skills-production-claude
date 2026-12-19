@@ -340,3 +340,51 @@ export const announcements = pgTable('announcements', {
   isActive: boolean('is_active').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+// 19. Thai Bank QR settings (managed exclusively by Admin)
+export const bankSettings = pgTable('bank_settings', {
+  id: serial('id').primaryKey(),
+  bankName: text('bank_name').notNull().default(''),
+  accountName: text('account_name').notNull().default(''),
+  accountNumber: text('account_number').notNull().default(''),
+  promptpayId: text('promptpay_id').notNull().default(''),
+  qrImageData: text('qr_image_data').notNull().default(''),
+  instructions: text('instructions')
+    .notNull()
+    .default('สแกน QR Code โอนเงินตามยอดแพ็กเกจ แล้วอัปโหลดรูปสลิปโอนเงิน ระบบจะเปิดสิทธิ์สมาชิกหลังจากผู้ดูแลตรวจสอบและอนุมัติแล้วเท่านั้น'),
+  isConfigured: boolean('is_configured').notNull().default(false),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 20. Payment transfer slips uploaded by users for Admin approval
+export const paymentSlips = pgTable(
+  'payment_slips',
+  {
+    id: serial('id').primaryKey(),
+    profileId: integer('profile_id')
+      .references(() => profiles.id, { onDelete: 'cascade' })
+      .notNull(),
+    orderId: integer('order_id')
+      .references(() => orders.id, { onDelete: 'cascade' })
+      .notNull(),
+    planId: integer('plan_id')
+      .references(() => subscriptionPlans.id, { onDelete: 'set null' })
+      .notNull(),
+    amountThb: integer('amount_thb').notNull(),
+    transferDate: text('transfer_date').notNull().default(''),
+    transferTime: text('transfer_time').notNull().default(''),
+    senderBank: text('sender_bank').notNull().default(''),
+    referenceNote: text('reference_note').notNull().default(''),
+    slipImageData: text('slip_image_data').notNull(),
+    status: text('status').notNull().default('pending'), // 'pending' | 'approved' | 'rejected'
+    adminNote: text('admin_note').notNull().default(''),
+    reviewedBy: text('reviewed_by').default(''),
+    reviewedAt: timestamp('reviewed_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('payment_slips_profile_idx').on(table.profileId),
+    index('payment_slips_status_idx').on(table.status),
+  ],
+);
+

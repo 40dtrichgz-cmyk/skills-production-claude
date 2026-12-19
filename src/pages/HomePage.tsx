@@ -35,6 +35,8 @@ export function HomePage() {
   const showcaseCategories = useMemo(
     () => [
       'ทั้งหมด',
+      'การตัดต่อวิดีโอและแอนิเมชัน',
+      'แผนที่ทักษะ',
       '3D และแอนิเมชัน',
       'ภาพยนตร์และงานภาพซินีมาติก',
       'แผนที่และภูมิศาสตร์',
@@ -51,7 +53,7 @@ export function HomePage() {
   }, [showcase, showcaseFilter]);
 
   return (
-    <div className="bg-[#0C0C0C]">
+    <div className="bg-transparent">
       {/* SECTION A — HERO */}
       <section className="relative overflow-hidden border-b border-white/[0.06]">
         <div className="mx-auto grid max-w-[1360px] grid-cols-1 items-stretch gap-8 px-6 py-12 lg:grid-cols-12 lg:px-10 lg:py-16">
@@ -104,7 +106,7 @@ export function HomePage() {
 
       {/* Horizontal editorial visual marquee */}
       {products.length > 0 ? (
-        <section className="overflow-hidden border-b border-white/[0.06] bg-[#0C0C0C] py-5" aria-label="แถบตัวอย่างทักษะ">
+        <section className="overflow-hidden border-b border-white/[0.06] bg-[#0C0C0C]/55 py-5" aria-label="แถบตัวอย่างทักษะ">
           <div className="flex w-max animate-marquee gap-6 px-4">
             {[...products, ...products].map((item, idx) => (
               <button
@@ -130,7 +132,7 @@ export function HomePage() {
 
       {/* SECTION B — NEW EDITING & ANIMATION SKILLS */}
       {editingSkills.length > 0 ? (
-        <section className="border-b border-white/[0.06] bg-[#101014]">
+        <section className="border-b border-white/[0.06] bg-[#101014]/52">
           <div className="mx-auto max-w-[1360px] px-6 py-20 lg:px-10">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -164,9 +166,9 @@ export function HomePage() {
       ) : null}
 
       {/* SECTION C — UNIFIED AI VIDEO SKILLS STUDIO BLUEPRINT CTA */}
-      <section className="border-b border-white/[0.06] bg-[#0C0C0C]">
+      <section className="border-b border-white/[0.06] bg-[#0C0C0C]/35">
         <div className="mx-auto max-w-[1360px] px-6 py-20 lg:px-10">
-          <div className="rounded-2xl border border-white/[0.1] bg-[#121215] p-8 lg:p-12">
+          <div className="rounded-2xl border border-white/[0.1] bg-[#121215]/80 p-8 lg:p-12">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-7 space-y-5">
                 <p className="text-xs font-medium tracking-[0.12em] text-[#BBCCD7]">
@@ -265,7 +267,7 @@ export function HomePage() {
       </section>
 
       {/* SECTION E — SKILLS UNIVERSE (FREE TRIAL ONLY ON SKILLS MAP) */}
-      <section className="border-y border-white/[0.06] bg-[#121215]">
+      <section className="border-y border-white/[0.06] bg-[#121215]/58">
         <div className="mx-auto grid max-w-[1360px] grid-cols-1 items-center gap-12 px-6 py-20 lg:grid-cols-12 lg:px-10">
           <div className="lg:col-span-6 space-y-5">
             <h2 className="font-display text-3xl font-bold leading-tight tracking-tight silver-headline sm:text-5xl">
@@ -359,7 +361,7 @@ export function HomePage() {
               key={item.id}
               type="button"
               onClick={() => navigate('product', item.skillSlug)}
-              className="group overflow-hidden rounded-xl border border-white/[0.08] bg-[#121215] text-left transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
+              className="group overflow-hidden rounded-xl border border-white/[0.08] bg-[#121215]/78 text-left transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
             >
               <div className="relative aspect-[4/3] overflow-hidden bg-[#0C0C0C]">
                 <SafeImage
@@ -381,7 +383,7 @@ export function HomePage() {
       </section>
 
       {/* SECTION G — HOW IT WORKS */}
-      <section className="border-y border-white/[0.06] bg-[#121215]">
+      <section className="border-y border-white/[0.06] bg-[#121215]/58">
         <div className="mx-auto max-w-[1360px] px-6 py-20 lg:px-10">
           <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
             วิธีเริ่มต้นใช้งาน
@@ -449,8 +451,8 @@ export function HomePage() {
               key={plan.id}
               className={`flex flex-col rounded-2xl border p-8 ${
                 plan.isHighlighted
-                  ? 'border-[#7621B0] bg-[#17171C]'
-                  : 'border-white/[0.08] bg-[#121215]'
+                  ? 'border-[#7621B0] bg-[#17171C]/84'
+                  : 'border-white/[0.08] bg-[#121215]/78'
               }`}
             >
               <p className="text-xs text-[#9299A3]">{plan.targetAudience}</p>
@@ -492,7 +494,7 @@ export function HomePage() {
       </section>
 
       {/* SECTION I — FAQ */}
-      <section className="border-t border-white/[0.06] bg-[#121215]">
+      <section className="border-t border-white/[0.06] bg-[#121215]/68">
         <div className="mx-auto max-w-[960px] px-6 py-20 lg:px-10">
           <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
             คำถามที่พบบ่อย

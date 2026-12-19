@@ -132,6 +132,54 @@ export interface AnnouncementDTO {
   createdAt: string;
 }
 
+export interface BankSettingsDTO {
+  id?: number;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  promptpayId: string;
+  qrImageData: string;
+  instructions: string;
+  isConfigured: boolean;
+  updatedAt?: string;
+}
+
+export interface PaymentSlipDTO {
+  id: number;
+  profileId?: number;
+  orderId: number;
+  planId: number;
+  planName: string;
+  amountThb: number;
+  transferDate: string;
+  transferTime: string;
+  senderBank: string;
+  referenceNote: string;
+  slipImageData?: string;
+  status: 'pending' | 'approved' | 'rejected' | string;
+  adminNote: string;
+  reviewedBy?: string;
+  reviewedAt?: string | null;
+  createdAt: string;
+  userEmail?: string;
+  userDisplayName?: string;
+}
+
+export interface UnlockedRepoDTO {
+  id: number;
+  group: 'animation_storytelling' | 'production_engine';
+  groupLabel: string;
+  name: string;
+  url: string;
+  cloneCommand: string;
+  folderName: string;
+  purpose: string;
+  capabilities: string[];
+  roleInStudio: string;
+  status: string;
+  licenseNote: string;
+}
+
 export interface MePayload {
   profile: {
     id: number;
@@ -151,6 +199,7 @@ export interface MePayload {
     planName: string;
     tierLevel: number;
     priceThb: number;
+    provider?: string;
     status: string;
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
@@ -159,6 +208,7 @@ export interface MePayload {
   effectiveTierLevel: number;
   effectivePlanSlug: string;
   effectivePlanName: string;
+  hasRepoVaultAccess: boolean;
   savedProductIds: number[];
   trials: {
     id: number;
@@ -190,5 +240,7 @@ export interface MePayload {
     paymentMethodLabel: string;
     createdAt: string;
   }[];
+  slips: PaymentSlipDTO[];
   stripeConfigured: boolean;
 }
+

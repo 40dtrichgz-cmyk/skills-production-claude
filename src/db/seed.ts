@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   adminRoles,
+  bankSettings,
   faqs,
   productAssets,
   productCategories,
@@ -165,6 +166,11 @@ async function runSeed() {
           url: item.coverImage,
           sortOrder: 0,
         });
+      } else {
+        await db
+          .update(productAssets)
+          .set({ url: item.coverImage, title: `${item.name} ภาพปก` })
+          .where(eq(productAssets.id, existingAsset[0].id));
       }
 
       // Enforce trial rule: ONLY skills-map is enabled for free trial
@@ -200,6 +206,21 @@ async function runSeed() {
 
   await db.delete(faqs);
   await db.insert(faqs).values(SEED_FAQS);
+
+  // Ensure a default Bank QR settings record exists (unconfigured until Admin uploads real QR)
+  const existingBank = await db.select().from(bankSettings).limit(1);
+  if (existingBank.length === 0) {
+    await db.insert(bankSettings).values({
+      bankName: '',
+      accountName: '',
+      accountNumber: '',
+      promptpayId: '',
+      qrImageData: '',
+      instructions:
+        'สแกน QR Code โอนเงินตามยอดแพ็กเกจ แล้วอัปโหลดรูปสลิปโอนเงิน ระบบจะเปิดสิทธิ์สมาชิกและปลดล็อกคลัง GitHub หลังจากผู้ดูแลตรวจสอบและอนุมัติแล้วเท่านั้น',
+      isConfigured: false,
+    });
+  }
 }
 
 export async function ensureSeeded(): Promise<void> {

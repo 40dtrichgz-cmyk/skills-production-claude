@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Check, Info } from 'lucide-react';
+import { ArrowRight, Check, QrCode } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SafeImage } from '../components/SafeImage';
 
@@ -43,7 +43,7 @@ export function ShowcasePage() {
 
       <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
         {items.map((item) => (
-          <article key={item.id} className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121215]">
+          <article key={item.id} className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121215]/78">
             <SafeImage
               src={item.imageUrl}
               alt={item.title}
@@ -129,7 +129,7 @@ export function HowItWorksPage() {
 }
 
 export function PricingPage() {
-  const { plans, products, stripeConfigured, startCheckout, navigate, me } = useApp();
+  const { plans, products, bankSettings, startCheckout, navigate, me } = useApp();
 
   return (
     <div className="mx-auto max-w-[1360px] px-6 py-14 lg:px-10">
@@ -138,21 +138,23 @@ export function PricingPage() {
           แพ็กเกจและราคาสมาชิก
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#9299A3] sm:text-base">
-          เลือกแพ็กเกจที่เหมาะกับงานของคุณ ราคาและสิทธิ์ทั้งหมดตรวจสอบฝั่งเซิร์ฟเวอร์โดยตรง โดยเปิดให้ทดลองฟรีเฉพาะ Skills Map เพียงสกิลเดียวเท่านั้น
+          เลือกแพ็กเกจที่เหมาะกับงานของคุณ ชำระง่ายด้วย QR Code ธนาคารพร้อมแนบสลิปโอนเงิน โดยเปิดให้ทดลองฟรีเฉพาะ Skills Map เพียงสกิลเดียวเท่านั้น
         </p>
       </div>
 
-      {!stripeConfigured ? (
-        <div className="mt-8 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-[#171512] px-5 py-4 text-xs leading-relaxed text-amber-100/90">
-          <Info className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
-          <div>
-            <p className="font-semibold text-white">ระบบ Stripe Billing พร้อมเชื่อมต่อ (รอตั้งค่าคีย์จริง)</p>
-            <p className="mt-1 text-[#D7E2EA]/80">
-              เซิร์ฟเวอร์เชื่อมต่อเส้นทาง Checkout และ Webhook แบบตรวจลายเซ็นไว้พร้อมแล้ว แต่ยังไม่ได้ใส่คีย์ STRIPE_SECRET_KEY จึงจะแสดงคำแจ้งเตือนแทนการจำลองการจ่ายเงิน หมายเหตุ: PromptPay QR ไม่รองรับการตัดเงินรายเดือนอัตโนมัติ
-            </p>
-          </div>
+      <div className="mt-8 flex items-start gap-3 rounded-xl border border-white/[0.12] bg-[#121215]/82 px-5 py-4 text-xs leading-relaxed text-[#D7E2EA]">
+        <QrCode className="h-5 w-5 shrink-0 text-[#B600A8] mt-0.5" />
+        <div>
+          <p className="font-semibold text-white">
+            ชำระเงินผ่าน QR Code ธนาคาร · อนุมัติสิทธิ์เมื่อตรวจสอบสลิปแล้ว
+          </p>
+          <p className="mt-1 text-[#9299A3]">
+            {bankSettings?.isConfigured
+              ? 'กดเลือกแพ็กเกจด้านล่างเพื่อสแกน QR Code โอนเงินและอัปโหลดรูปสลิป เมื่อผู้ดูแลระบบตรวจสอบและอนุมัติแล้ว ระบบจะเปิดสิทธิ์สมาชิก 30 วัน พร้อมปลดล็อกคลัง GitHub Repositories ให้ทันที'
+              : 'ระบบชำระเงินเปลี่ยนเป็น QR Code ธนาคารแล้ว ขณะนี้รอผู้ดูแลระบบอัปโหลดรูป QR Code และข้อมูลบัญชีจริงที่เมนู แอดมิน → อนุมัติสลิป & ธนาคาร QR'}
+          </p>
         </div>
-      ) : null}
+      </div>
 
       <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
         {plans.map((plan) => {
@@ -162,8 +164,8 @@ export function PricingPage() {
               key={plan.id}
               className={`flex flex-col rounded-2xl border p-8 ${
                 plan.isHighlighted
-                  ? 'border-[#7621B0] bg-[#17171C]'
-                  : 'border-white/[0.08] bg-[#121215]'
+                  ? 'border-[#7621B0] bg-[#17171C]/85'
+                  : 'border-white/[0.08] bg-[#121215]/80'
               }`}
             >
               <p className="text-xs text-[#9299A3]">{plan.targetAudience}</p>
@@ -214,7 +216,7 @@ export function PricingPage() {
       </div>
 
       {/* Skill Access Matrix */}
-      <div className="mt-16 overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#121215]">
+      <div className="mt-16 overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#121215]/80">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-white/[0.08] text-xs text-[#9299A3]">

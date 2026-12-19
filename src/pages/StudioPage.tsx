@@ -39,7 +39,6 @@ export function StudioPage() {
     startTrial,
     startCheckout,
     pushToast,
-    stripeConfigured,
   } = useApp();
 
   const [tab, setTab] = useState<StudioTab>('overview');
@@ -147,7 +146,6 @@ export function StudioPage() {
   ];
 
   const unlockedCount = categorizedSkills.filter((c) => c.isUnlocked).length;
-  const activeTrialCount = categorizedSkills.filter((c) => c.isTrialActive).length;
 
   return (
     <div className="mx-auto max-w-[1360px] px-6 py-10 lg:px-10">
@@ -231,21 +229,31 @@ export function StudioPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-white/[0.08] bg-[#121215] p-5">
+                <div className="rounded-xl border border-white/[0.08] bg-[#121215]/80 p-5">
                   <p className="text-xs text-[#9299A3]">แพ็กเกจสมาชิก</p>
                   <p className="mt-2 font-display text-xl font-bold text-white">{me.effectivePlanName}</p>
                 </div>
-                <div className="rounded-xl border border-white/[0.08] bg-[#121215] p-5">
+                <div className="rounded-xl border border-white/[0.08] bg-[#121215]/80 p-5">
                   <p className="text-xs text-[#9299A3]">ทักษะที่เข้าถึงได้</p>
                   <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
                     {unlockedCount} / {products.length}
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/[0.08] bg-[#121215] p-5">
-                  <p className="text-xs text-[#9299A3]">สิทธิ์ทดลองที่เปิดอยู่</p>
-                  <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">{activeTrialCount}</p>
+                <div className="rounded-xl border border-white/[0.08] bg-[#121215]/80 p-5">
+                  <p className="text-xs text-[#9299A3]">คลัง GitHub 11 คลัง</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate('videostudio')}
+                    className="mt-2 font-display text-base font-bold text-left cursor-pointer hover:text-[#BBCCD7]"
+                  >
+                    {me.hasRepoVaultAccess ? (
+                      <span className="text-emerald-300">ปลดล็อกแล้ว →</span>
+                    ) : (
+                      <span className="text-amber-300">ล็อกเฉพาะสมาชิก →</span>
+                    )}
+                  </button>
                 </div>
-                <div className="rounded-xl border border-white/[0.08] bg-[#121215] p-5">
+                <div className="rounded-xl border border-white/[0.08] bg-[#121215]/80 p-5">
                   <p className="text-xs text-[#9299A3]">จำนวนการดาวน์โหลด</p>
                   <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">{me.downloads.length}</p>
                 </div>
@@ -526,11 +534,9 @@ export function StudioPage() {
                   </div>
                 </div>
 
-                {!stripeConfigured ? (
-                  <p className="text-xs text-amber-200/90 border-t border-white/[0.06] pt-4">
-                    ยังไม่ได้ตั้งค่าคีย์ Stripe Secret Key บนเซิร์ฟเวอร์ จึงยังไม่มีการเรียกเก็บเงินจริงหรือการจำลองสมาชิก
-                  </p>
-                ) : null}
+                <p className="text-xs text-[#9299A3] border-t border-white/[0.06] pt-4">
+                  ชำระเงินผ่านการสแกน QR Code ธนาคารและแนบรูปสลิป สิทธิ์สมาชิกและคลัง GitHub Repositories จะถูกเปิดใช้งานเมื่อผู้ดูแลระบบตรวจสอบสลิปและอนุมัติแล้วเท่านั้น
+                </p>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2">
                   {plans
@@ -540,21 +546,70 @@ export function StudioPage() {
                         key={pl.id}
                         type="button"
                         onClick={() => void startCheckout(pl.slug)}
-                        className="flex items-center justify-between rounded-xl border border-white/[0.1] bg-[#17171C] px-4 py-3 text-left hover:border-[#7621B0] transition-colors cursor-pointer"
+                        className="flex items-center justify-between rounded-xl border border-white/[0.1] bg-[#17171C]/90 px-4 py-3 text-left hover:border-[#7621B0] transition-colors cursor-pointer"
                       >
                         <div>
-                          <p className="text-sm font-semibold text-white">อัปเกรดเป็น {pl.name}</p>
+                          <p className="text-sm font-semibold text-white">โอน QR สมัคร {pl.name}</p>
                           <p className="font-mono text-xs tabular-nums text-[#9299A3]">
                             {pl.priceThb.toLocaleString()} บาท / {pl.billingInterval}
                           </p>
                         </div>
-                        <span className="text-xs font-semibold text-[#BBCCD7]">เลือก →</span>
+                        <span className="text-xs font-semibold text-[#BBCCD7]">สแกน QR →</span>
                       </button>
                     ))}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.08] bg-[#121215] p-6">
+              {/* Submitted Bank QR Slips */}
+              <div className="rounded-2xl border border-white/[0.08] bg-[#121215]/80 p-6 overflow-x-auto">
+                <h2 className="font-display text-lg font-semibold text-white">สถานะการตรวจสอบสลิปโอนเงิน</h2>
+                {!me.slips || me.slips.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#9299A3]">ยังไม่มีสลิปที่ส่งตรวจสอบ</p>
+                ) : (
+                  <table className="mt-4 w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-white/[0.08] text-xs text-[#9299A3]">
+                        <th className="py-2 pr-4 font-medium">แพ็กเกจ</th>
+                        <th className="py-2 px-4 font-medium">ธนาคารต้นทาง</th>
+                        <th className="py-2 px-4 font-medium">สถานะ</th>
+                        <th className="py-2 px-4 font-medium">หมายเหตุจากแอดมิน</th>
+                        <th className="py-2 pl-4 font-medium text-right">ยอดโอน</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06]">
+                      {me.slips.map((s) => (
+                        <tr key={s.id}>
+                          <td className="py-3 pr-4 text-white font-medium">{s.planName}</td>
+                          <td className="py-3 px-4 text-xs text-[#9299A3]">{s.senderBank || '-'}</td>
+                          <td className="py-3 px-4 text-xs">
+                            <span
+                              className={
+                                s.status === 'approved'
+                                  ? 'text-emerald-300 font-medium'
+                                  : s.status === 'rejected'
+                                    ? 'text-rose-300 font-medium'
+                                    : 'text-amber-300 font-medium'
+                              }
+                            >
+                              {s.status === 'approved'
+                                ? 'อนุมัติแล้ว'
+                                : s.status === 'rejected'
+                                  ? 'ปฏิเสธ'
+                                  : 'รอตรวจสอบสลิป'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-[#9299A3]">{s.adminNote || '-'}</td>
+                          <td className="py-3 pl-4 font-mono text-xs tabular-nums text-right text-white">
+                            {s.amountThb.toLocaleString()} บาท
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-white/[0.08] bg-[#121215]/80 p-6 overflow-x-auto">
                 <h2 className="font-display text-lg font-semibold text-white">ประวัติคำสั่งซื้อ</h2>
                 {me.orders.length === 0 ? (
                   <p className="mt-3 text-sm text-[#9299A3]">ยังไม่มีประวัติคำสั่งซื้อ</p>
@@ -572,7 +627,15 @@ export function StudioPage() {
                       {me.orders.map((o) => (
                         <tr key={o.id}>
                           <td className="py-3 pr-4 text-white">{o.planName || 'สมาชิก'}</td>
-                          <td className="py-3 px-4 text-xs text-[#D7E2EA]">{o.status}</td>
+                          <td className="py-3 px-4 text-xs text-[#D7E2EA]">
+                            {o.status === 'awaiting_verification'
+                              ? 'รอตรวจสลิป'
+                              : o.status === 'paid'
+                                ? 'ชำระแล้ว'
+                                : o.status === 'failed'
+                                  ? 'ไม่ผ่าน'
+                                  : o.status}
+                          </td>
                           <td className="py-3 px-4 font-mono text-xs tabular-nums text-right text-white">
                             {o.amountThb.toLocaleString()} {o.currency}
                           </td>

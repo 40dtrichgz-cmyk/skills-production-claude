@@ -3,6 +3,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, authFetch, logOut, signInWithGoogle } from '../lib/firebase';
 import type {
   AnnouncementDTO,
+  BankSettingsDTO,
   CategoryDTO,
   FaqDTO,
   MePayload,
@@ -47,6 +48,7 @@ interface AppContextValue {
   showcase: ShowcaseItemDTO[];
   faqs: FaqDTO[];
   announcement: AnnouncementDTO | null;
+  bankSettings: BankSettingsDTO | null;
   stripeConfigured: boolean;
   refreshBootstrap: () => Promise<void>;
 
@@ -62,6 +64,8 @@ interface AppContextValue {
   startTrial: (productId: number) => Promise<boolean>;
   requestDownload: (productId: number) => Promise<void>;
   startCheckout: (planSlug: string) => Promise<void>;
+  bankCheckoutPlanSlug: string | null;
+  closeBankCheckout: () => void;
 
   // Notifications
   toasts: ToastItem[];
@@ -96,7 +100,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [showcase, setShowcase] = useState<ShowcaseItemDTO[]>([]);
   const [faqs, setFaqs] = useState<FaqDTO[]>([]);
   const [announcement, setAnnouncement] = useState<AnnouncementDTO | null>(null);
+  const [bankSettings, setBankSettings] = useState<BankSettingsDTO | null>(null);
   const [stripeConfigured, setStripeConfigured] = useState(false);
+  const [bankCheckoutPlanSlug, setBankCheckoutPlanSlug] = useState<string | null>(null);
 
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -159,6 +165,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setShowcase(data.showcase ?? []);
       setFaqs(data.faqs ?? []);
       setAnnouncement(data.announcement ?? null);
+      setBankSettings(data.bankSettings ?? null);
       setStripeConfigured(Boolean(data.stripeConfigured));
     } catch (err) {
       setBootstrapError(err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลแพลตฟอร์มได้');
@@ -316,27 +323,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAuthModalOpen(true);
         return;
       }
-      try {
-        const res = await authFetch('/api/billing/create-checkout-session', {
-          method: 'POST',
-          body: JSON.stringify({ planSlug }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          pushToast(data.error || 'ระบบชำระเงิน Stripe ยังไม่พร้อมใช้งาน', 'error');
-          return;
-        }
-        if (data.url && typeof data.url === 'string' && data.url.startsWith('https://')) {
-          window.location.assign(data.url);
-        } else {
-          pushToast('ไม่ได้รับลิงก์ชำระเงินจาก Stripe', 'error');
-        }
-      } catch (err) {
-        pushToast(err instanceof Error ? err.message : 'ไม่สามารถเริ่มขั้นตอนชำระเงินได้', 'error');
+      if (planSlug === 'free_explorer') {
+        navigate('map');
+        return;
       }
+      setBankCheckoutPlanSlug(planSlug);
     },
-    [firebaseUser, pushToast],
+    [firebaseUser, navigate],
   );
+
+  const closeBankCheckout = useCallback(() => {
+    setBankCheckoutPlanSlug(null);
+  }, []);
 
   return (
     <AppContext.Provider
@@ -356,6 +354,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showcase,
         faqs,
         announcement,
+        bankSettings,
         stripeConfigured,
         refreshBootstrap,
         firebaseUser,
@@ -369,6 +368,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         startTrial,
         requestDownload,
         startCheckout,
+        bankCheckoutPlanSlug,
+        closeBankCheckout,
         toasts,
         pushToast,
         dismissToast,

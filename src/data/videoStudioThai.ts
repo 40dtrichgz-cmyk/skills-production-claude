@@ -3,7 +3,6 @@ export interface RepoItem {
   group: 'animation_storytelling' | 'production_engine';
   groupLabel: string;
   name: string;
-  url: string;
   purpose: string;
   capabilities: string[];
   roleInStudio: string;
@@ -35,7 +34,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'animation_storytelling',
     groupLabel: 'Animation & Storytelling Skills',
     name: 'Roblox Reels',
-    url: 'https://github.com/playlikemen/roblox-reels-skill',
     purpose: 'เล่าเรื่องสไตล์ Roblox และวิดีโอสั้นเน้นตัวละคร',
     capabilities: [
       'เล่าเรื่องสไตล์ Roblox และการ์ตูน 3D',
@@ -44,7 +42,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'ใส่ซาวด์เอฟเฟกต์ เพลง และเรนเดอร์ไฟล์วิดีโอ',
     ],
     roleInStudio: 'Roblox Video Factory',
-    status: 'รอตรวจสอบและติดตั้งในเครื่องผู้ใช้',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจสิทธิ์โค้ดและไฟล์สื่อ/ทรัพย์สินสไตล์เกมก่อนใช้เชิงพาณิชย์',
   },
   {
@@ -52,7 +50,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'animation_storytelling',
     groupLabel: 'Animation & Storytelling Skills',
     name: 'Claude Animation Skills',
-    url: 'https://github.com/artemnovitckii/claude-animation-skills',
     purpose: 'คลังทักษะแอนิเมชันเฉพาะทางหลายสไตล์',
     capabilities: [
       'การ์ตูนอธิบาย 3D, Stick Figure และ Low-poly',
@@ -61,7 +58,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'แอนิเมชันกราฟและข้อมูลเชิงภาพ',
     ],
     roleInStudio: '2D+3D, Stickman และ Motion Graphics',
-    status: 'รอตรวจสอบและติดตั้งในเครื่องผู้ใช้',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจสิทธิ์แยกตามแต่ละสกิลย่อยและฟอนต์ที่แถมมา',
   },
   {
@@ -69,7 +66,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'animation_storytelling',
     groupLabel: 'Animation & Storytelling Skills',
     name: 'AI Video Skill',
-    url: 'https://github.com/TimoteoAltobrando/ai-video-skill',
     purpose: 'วิดีโอโฆษณา สินค้า คลิปอธิบาย และ Reels/TikTok',
     capabilities: [
       'โฆษณาสินค้าและวิดีโอเชิงพาณิชย์',
@@ -78,7 +74,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'ออกแบบภาพ/วิดีโอ AI และระบบเสียง',
     ],
     roleInStudio: 'Commercial และ Documentary Factory',
-    status: 'รอตรวจสอบและติดตั้งในเครื่องผู้ใช้',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจข้อจำกัด API ภายนอกและต้นทุนต่อคลิป',
   },
   {
@@ -86,7 +82,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'animation_storytelling',
     groupLabel: 'Animation & Storytelling Skills',
     name: 'Animation Agent Skill',
-    url: 'https://github.com/nessalazne/animation-agent-skill',
     purpose: 'แอนิเมชัน 2D แบบ Procedural พร้อมระบบตรวจอนุมัติ',
     capabilities: [
       'หนังสั้นแอนิเมชัน 2D แบบ Procedural',
@@ -94,7 +89,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'ซิงค์ดนตรีประกอบและเสียงพากย์',
     ],
     roleInStudio: '2D+3D และ Stickman Factory',
-    status: 'รอตรวจสอบและติดตั้งในเครื่องผู้ใช้',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจเงื่อนไข license และเครื่องมือเสียงเสริม',
   },
   {
@@ -102,7 +97,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'animation_storytelling',
     groupLabel: 'Animation & Storytelling Skills',
     name: 'Claude Animated Shorts',
-    url: 'https://github.com/mromidev/claude-animated-shorts',
     purpose: 'ตัวละคร 2D ในฉาก 3D ด้วย Three.js และ Remotion',
     capabilities: [
       'ผสานตัวละคร 2D เข้ากับฉากแวดล้อม 3D',
@@ -110,7 +104,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'ออกแบบเสียงสำหรับวิดีโอสั้น',
     ],
     roleInStudio: 'Hybrid Animation และ Roblox',
-    status: 'รอตรวจสอบและติดตั้งในเครื่องผู้ใช้',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ต้องตรวจเงื่อนไขใบอนุญาตเชิงพาณิชย์ของ Remotion เป็นพิเศษ',
   },
   {
@@ -118,7 +112,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'animation_storytelling',
     groupLabel: 'Animation & Storytelling Skills',
     name: 'Story Animator',
-    url: 'https://github.com/deenukhan/story-animator',
     purpose: 'วิดีโอนิทานและเรื่องเล่าสไตล์ Storybook SVG',
     capabilities: [
       'แอนิเมชัน SVG ที่คุมเวลาตามเสียงเล่า',
@@ -126,7 +119,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'เหมาะกับงานนิทาน การศึกษา และประวัติศาสตร์',
     ],
     roleInStudio: 'Documentary และ 2D+3D Factory',
-    status: 'รอตรวจสอบและติดตั้งในเครื่องผู้ใช้',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจสิทธิ์ฟอนต์ เพลงประกอบ และไฟล์ SVG ต้นฉบับ',
   },
   {
@@ -134,7 +127,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'animation_storytelling',
     groupLabel: 'Animation & Storytelling Skills',
     name: 'Claude Video Studio',
-    url: 'https://github.com/github774/claude-video-studio',
     purpose: 'ต้นแบบสถาปัตยกรรม Video Director และ FFmpeg MCP',
     capabilities: [
       'ตัวกำกับกลาง (Video Director) และการส่งงานให้สกิลย่อย',
@@ -142,7 +134,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'ประมวลผลสื่อและตรวจสอบคุณภาพ (QA)',
     ],
     roleInStudio: 'แกนกลางสถาปัตยกรรม Studio',
-    status: 'รอตรวจสอบและติดตั้งในเครื่องผู้ใช้',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ใช้เป็นโครงสร้างอ้างอิงและรักษาเครดิตต้นฉบับ',
   },
   {
@@ -150,7 +142,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'production_engine',
     groupLabel: 'Video Production Engines',
     name: 'HyperFrames',
-    url: 'https://github.com/heygen-com/hyperframes',
     purpose: 'เอนจินเรนเดอร์หลักแปลง HTML/CSS/JS เป็น MP4',
     capabilities: [
       'เรนเดอร์แอนิเมชัน HTML/CSS/JS ออกเป็น MP4',
@@ -158,7 +149,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'พรีวิวและบล็อกแอนิเมชันที่ใช้ซ้ำได้',
     ],
     roleInStudio: 'เอนจินเรนเดอร์หลัก (Primary Engine)',
-    status: 'รอประเมินความเข้ากันได้บน Windows',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจข้อจำกัดการใช้งานเชิงพาณิชย์ของเอนจินและเบราว์เซอร์เสริม',
   },
   {
@@ -166,7 +157,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'production_engine',
     groupLabel: 'Video Production Engines',
     name: 'GiveMotion',
-    url: 'https://github.com/givemotion/givemotion',
     purpose: 'เอนจินโมชันกราฟิกและงานเรนเดอร์เฉพาะทาง',
     capabilities: [
       'คอมโพซิชันวิดีโอ HTML/CSS/JS',
@@ -174,7 +164,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'มีระบบตรวจสอบคุณภาพภาพ (Visual QA)',
     ],
     roleInStudio: 'เอนจินเสริมสำหรับ Motion Graphics และโฆษณา',
-    status: 'รอประเมินความเข้ากันได้บน Windows',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจสิทธิ์การใช้ร่วมกับ SaaS เชิงพาณิชย์',
   },
   {
@@ -182,7 +172,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'production_engine',
     groupLabel: 'Video Production Engines',
     name: 'OpenMontage',
-    url: 'https://github.com/OpenMontageInc/OpenMontage',
     purpose: 'สายการผลิตสารคดี ค้นข้อมูล และตัดต่ออัตโนมัติ',
     capabilities: [
       'ค้นคว้าข้อมูลและสร้างบทสารคดี',
@@ -190,7 +179,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'ตัดต่อและประกอบวิดีโออัตโนมัติ',
     ],
     roleInStudio: 'Documentary Factory',
-    status: 'รอตรวจสอบและติดตั้งในเครื่องผู้ใช้',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจสิทธิ์ฟุตเทจภายนอกและ API การค้นหา',
   },
   {
@@ -198,7 +187,6 @@ export const STUDIO_REPOS: RepoItem[] = [
     group: 'production_engine',
     groupLabel: 'Video Production Engines',
     name: 'FFmpeg Skill',
-    url: 'https://github.com/kajisho5/ffmpeg-skill',
     purpose: 'เลเยอร์หลังการผลิต ตัด เชื่อม ปรับเสียง และส่งออก MP4',
     capabilities: [
       'ตัดคลิป รวมคลิป และแปลงสัดส่วนภาพ',
@@ -206,7 +194,7 @@ export const STUDIO_REPOS: RepoItem[] = [
       'ฝังซับไตเติล ตรวจคุณภาพ และส่งออก MP4 ขั้นสุดท้าย',
     ],
     roleInStudio: 'เลเยอร์ Post-Production กลางทุกเวิร์กโฟลว์',
-    status: 'ต้องมี FFmpeg ติดตั้งในเครื่อง Windows',
+    status: 'ล็อกเฉพาะสมาชิก (เข้าถึงลิงก์และคำสั่ง Clone หลังสมัคร)',
     licenseNote: 'ตรวจรุ่นของไบนารี FFmpeg (LGPL vs GPL) สำหรับงาน SaaS',
   },
 ];
